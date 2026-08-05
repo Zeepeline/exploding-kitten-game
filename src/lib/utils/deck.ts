@@ -1,13 +1,17 @@
-import type { Card, CardType } from '../types/game';
+import type { Card, CardType } from "../types/game";
 
 const generateId = () => Math.random().toString(36).substring(2, 9);
 
-export function createCard(type: CardType, name: string, description: string): Card {
+export function createCard(
+  type: CardType,
+  name: string,
+  description: string,
+): Card {
   return {
     id: generateId(),
     type,
     name,
-    description
+    description,
   };
 }
 
@@ -26,22 +30,72 @@ export function generateStandardDeck(): Card[] {
 
   // Add 6 Defuses (we will pull some out during setup based on players)
   for (let i = 0; i < 6; i++) {
-    deck.push(createCard('Defuse', 'Defuse', 'Menjinakkan Exploding Kitten!'));
+    deck.push(createCard("Defuse", "Defuse", "Menjinakkan Exploding Kitten!"));
   }
 
   // Add Action Cards
-  for (let i = 0; i < 4; i++) deck.push(createCard('Attack', 'Attack', 'Akhiri giliran tanpa ambil kartu, paksa pemain berikutnya ambil 2x.'));
-  for (let i = 0; i < 4; i++) deck.push(createCard('Skip', 'Skip', 'Akhiri giliran tanpa mengambil kartu.'));
-  for (let i = 0; i < 4; i++) deck.push(createCard('Favor', 'Favor', 'Paksa 1 pemain memberimu 1 kartu (mereka yang memilih).'));
-  for (let i = 0; i < 4; i++) deck.push(createCard('Shuffle', 'Shuffle', 'Acak tumpukan kartu (deck).'));
-  for (let i = 0; i < 5; i++) deck.push(createCard('SeeTheFuture', 'See The Future', 'Intip 3 kartu teratas di deck.'));
-  for (let i = 0; i < 5; i++) deck.push(createCard('Nope', 'Nope', 'Membatalkan aksi kartu apa pun (kecuali Exploding Kitten atau Defuse).'));
+  for (let i = 0; i < 4; i++)
+    deck.push(
+      createCard(
+        "Attack",
+        "Attack",
+        "Akhiri giliran tanpa ambil kartu, paksa pemain berikutnya ambil 2x.",
+      ),
+    );
+  for (let i = 0; i < 4; i++)
+    deck.push(
+      createCard("Skip", "Skip", "Akhiri giliran tanpa mengambil kartu."),
+    );
+  for (let i = 0; i < 4; i++)
+    deck.push(
+      createCard(
+        "Favor",
+        "Favor",
+        "Paksa 1 pemain memberimu 1 kartu (mereka yang memilih).",
+      ),
+    );
+  for (let i = 0; i < 4; i++)
+    deck.push(createCard("Shuffle", "Shuffle", "Acak tumpukan kartu (deck)."));
+  for (let i = 0; i < 5; i++)
+    deck.push(
+      createCard(
+        "SeeTheFuture",
+        "See The Future",
+        "Intip 3 kartu teratas di deck.",
+      ),
+    );
+
+  // Fase 1 Expansion Cards
+  for (let i = 0; i < 4; i++)
+    deck.push(createCard("Reverse", "Reverse", "Akhiri giliranmu dan balikkan arah putaran permainan."));
+  for (let i = 0; i < 3; i++)
+    deck.push(createCard("TargetedAttack", "Targeted Attack", "Akhiri giliran tanpa ambil kartu, lalu pilih 1 pemain untuk mengambil 2 giliran."));
+  for (let i = 0; i < 4; i++)
+    deck.push(createCard("PersonalAttack", "Personal Attack", "Serang dirimu sendiri (tambah 3 giliranmu)."));
+  for (let i = 0; i < 2; i++)
+    deck.push(createCard("SuperSkip", "Super Skip", "Akhiri SEMUA giliranmu sekaligus tanpa mengambil kartu."));
+  for (let i = 0; i < 4; i++)
+    deck.push(createCard("DrawFromTheBottom", "Draw From Bottom", "Akhiri giliran dengan mengambil kartu dari paling bawah tumpukan."));
+  for (let i = 0; i < 3; i++)
+    deck.push(createCard("SwapTopAndBottom", "Swap Top & Bottom", "Tukar kartu paling atas dan paling bawah pada tumpukan."));
 
   // Add Cat Cards (Pairs)
-  const catTypes: CardType[] = ['Tacocat', 'Cattermelon', 'HairyPotatoCat', 'BeardCat', 'RainbowRalphingCat'];
+  const catTypes: CardType[] = [
+    "Tacocat",
+    "Cattermelon",
+    "HairyPotatoCat",
+    "BeardCat",
+    "RainbowRalphingCat",
+  ];
   for (const cat of catTypes) {
     for (let i = 0; i < 4; i++) {
-      deck.push(createCard(cat, cat, `Kumpulkan 2 kartu ${cat} untuk mencuri kartu lawan secara acak.`));
+      deck.push(
+        createCard(
+          cat,
+          cat,
+          `Kumpulkan 2 kartu ${cat} untuk mencuri kartu lawan secara acak.`,
+        ),
+      );
     }
   }
 

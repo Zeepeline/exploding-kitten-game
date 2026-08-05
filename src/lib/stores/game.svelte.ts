@@ -1,16 +1,39 @@
-import { generateStandardDeck, shuffle, createCard } from '../utils/deck';
-import type { Card, GameState, Player } from '../types/game';
+import PartySocket from "partysocket";
+import { SvelteMap } from "svelte/reactivity";
+import type { Card, GameState, Player } from "../types/game";
+import { audio } from "../utils/audio";
+import { createCard, generateStandardDeck, shuffle } from "../utils/deck";
 
 export class GameStore {
+  socket: PartySocket | null = null;
+  localPlayerId: string | null = null;
+  roomId: string | null = null;
+
   // Svelte 5 runes for reactive state
   state = $state<GameState>({
     deck: [],
     discardPile: [],
     players: [],
     currentPlayerIndex: 0,
-    status: 'lobby',
+    currentTurnRemaining: 1,
+    status: "menu",
+    gameMode: null,
     winner: null,
+    pendingAction: null,
+    actionLog: null,
+    actionHistory: [],
+    playDirection: 1,
   });
+
+  private logCounter = 0;
+
+  logAction(message: string) {
+    const timestamp = Date.now();
+    this.logCounter++;
+    const log = { message, timestamp, id: this.logCounter };
+    this.state.actionLog = log;
+    this.state.actionHistory = [...this.state.actionHistory, log];
+  }
 
   constructor() {}
 
@@ -19,7 +42,20 @@ export class GameStore {
   // ============================
 
   addPlayer(name: string, isBot: boolean = false) {
-    if (this.state.status !== 'lobby') return;
+    if (this.state.status !== "lobby") return;
+
+    if (this.state.gameMode === "online") {
+      this.socket?.send(
+        JSON.stringify({
+          type: "ADD_PLAYER",
+          name,
+          isBot,
+          playerId: this.localPlayerId,
+        }),
+      );
+      return;
+    }
+
     this.state.players.push({
       id: Math.random().toString(36).substring(2, 9),
       name,
@@ -29,16 +65,57 @@ export class GameStore {
     });
   }
 
+  setGameMode(mode: "solo" | "hotseat" | "online", roomId?: string) {
+    this.state.gameMode = mode;
+    this.state.status = "lobby";
+    if (typeof window !== "undefined") {
+      // Intentionally left blank to avoid SvelteKit router conflict
+    }
+    this.state.players = []; // Reset players
+
+    if (this.socket) {
+      this.socket.close();
+      this.socket = null;
+    }
+
+    if (mode === "online") {
+      this.roomId =
+        roomId || Math.random().toString(36).substring(2, 6).toUpperCase();
+      this.localPlayerId = Math.random().toString(36).substring(2, 9);
+
+      this.socket = new PartySocket({
+        host: "127.0.0.1:1999", // PartyKit Dev Server
+        room: this.roomId,
+      });
+
+      this.socket.addEventListener("message", (e) => {
+        const data = JSON.parse(e.data);
+        if (data.type === "SYNC") {
+          this.state = data.state;
+        }
+      });
+    }
+  }
+
   startGame() {
-    if (this.state.players.length < 2) throw new Error("Butuh minimal 2 pemain");
-    
+    if (this.state.players.length < 2)
+      throw new Error("Butuh minimal 2 pemain");
+
+    if (this.state.gameMode === "online") {
+      this.socket?.send(JSON.stringify({ type: "START_GAME" }));
+      if (typeof window !== "undefined") {
+        // Intentionally left blank to avoid SvelteKit router conflict
+      }
+      return;
+    }
+
     // 1. Siapkan deck awal tanpa Defuse & Exploding Kittens
     let deck = generateStandardDeck();
-    let defuses: Card[] = [];
+    const defuses: Card[] = [];
 
     // Pisahkan Defuse
-    deck = deck.filter(c => {
-      if (c.type === 'Defuse') {
+    deck = deck.filter((c) => {
+      if (c.type === "Defuse") {
         defuses.push(c);
         return false;
       }
@@ -49,15 +126,15 @@ export class GameStore {
     deck = shuffle(deck);
 
     // 3. Bagi kartu ke pemain (masing-masing 1 Defuse + 7 kartu lain = 8 kartu)
-    this.state.players.forEach(p => {
+    this.state.players.forEach((p) => {
       p.hand = [];
       p.isAlive = true;
-      
+
       // Kasih 1 Defuse
       if (defuses.length > 0) {
         p.hand.push(defuses.pop()!);
       }
-      
+
       // Kasih 7 kartu acak
       for (let i = 0; i < 7; i++) {
         p.hand.push(deck.pop()!);
@@ -70,15 +147,40 @@ export class GameStore {
     // 5. Masukkan Exploding Kittens (Jumlah Pemain - 1)
     const numKittens = this.state.players.length - 1;
     for (let i = 0; i < numKittens; i++) {
-      deck.push(createCard('ExplodingKitten', 'Exploding Kitten', 'BOOM! Kamu meledak!'));
+      deck.push(
+        createCard(
+          "ExplodingKitten",
+          "Exploding Kitten",
+          "BOOM! Kamu meledak!",
+        ),
+      );
     }
 
     // 6. Acak deck terakhir kali
     this.state.deck = shuffle(deck);
     this.state.discardPile = [];
-    this.state.currentPlayerIndex = 0;
-    this.state.status = 'playing';
+    this.state.currentTurnRemaining = 1;
+    this.state.playDirection = 1;
+    this.state.pendingAction = null;
+
+    // 8. Tentukan pemain pertama secara acak
+    this.state.currentPlayerIndex = Math.floor(
+      Math.random() * this.state.players.length,
+    );
+
+    this.state.status = "playing";
+
+    // Log aksi pertama
+    this.logAction("Permainan Exploding Kittens dimulai!");
+
+    if (typeof window !== "undefined") {
+      // Intentionally left blank to avoid SvelteKit router conflict
+    }
     this.state.winner = null;
+
+    if (this.currentPlayer.isBot) {
+      this.triggerBotTurn();
+    }
   }
 
   // ============================
@@ -89,37 +191,232 @@ export class GameStore {
     return this.state.players[this.state.currentPlayerIndex];
   }
 
+  get localPlayer() {
+    if (this.state.gameMode === "online" && this.localPlayerId) {
+      return (
+        this.state.players.find((p) => p.id === this.localPlayerId) ||
+        this.currentPlayer
+      );
+    }
+    if (this.state.gameMode === "solo") {
+      // Di mode solo, pemain lokal selalu human (bukan bot)
+      return this.state.players.find((p) => !p.isBot) || this.currentPlayer;
+    }
+    // Di mode hotseat, pemain lokal selalu pemain yang gilirannya aktif
+    return this.currentPlayer;
+  }
+
   // Mengakhiri giliran dengan mengambil kartu
   drawCard(playerId: string) {
-    if (this.state.status !== 'playing') return;
-    if (playerId !== this.currentPlayer.id) throw new Error("Bukan giliranmu!");
+    console.log(
+      `[gameStore.drawCard] Called with playerId: ${playerId}, current status: ${this.state.status}`,
+    );
+    if (this.state.status !== "playing") return;
+
+    console.log(
+      `[gameStore.drawCard] currentPlayerIndex: ${this.state.currentPlayerIndex}, expected ID: ${this.state.players[this.state.currentPlayerIndex].id}`,
+    );
+    if (this.state.players[this.state.currentPlayerIndex].id !== playerId) {
+      console.log(
+        "[gameStore.drawCard] Aborted: Player ID does not match current player ID",
+      );
+      return;
+    }
+
+    if (this.state.gameMode === "online") {
+      console.log(
+        "[gameStore.drawCard] Mode online: Sending DRAW_CARD to server",
+      );
+      this.socket?.send(JSON.stringify({ type: "DRAW_CARD", playerId }));
+      return;
+    }
+
+    console.log("[gameStore.drawCard] Mode offline: Calling drawCardInternal");
+    this.drawCardInternal(playerId);
+  }
+
+  private drawCardInternal(playerId: string) {
+    console.log(
+      `[gameStore.drawCardInternal] Called with playerId: ${playerId}`,
+    );
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (!player) return;
 
     const card = this.state.deck.pop();
     if (!card) return; // Deck habis (seharusnya tidak terjadi di aturan standar)
 
-    if (card.type === 'ExplodingKitten') {
-      this.handleExplosion(this.currentPlayer, card);
+    this.logAction(`${player.name} menarik kartu.`);
+
+    if (card.type === "ExplodingKitten") {
+      this.handleExplosion(player, card);
     } else {
-      this.currentPlayer.hand.push(card);
-      this.nextTurn();
+      player.hand.push(card);
+      this.endCurrentTurn();
     }
   }
 
-  // Memainkan kartu dari tangan (Belum ada logika efek kartunya untuk MVP ini)
-  playCard(playerId: string, cardId: string, targetId?: string) {
-    if (this.state.status !== 'playing') return;
-    if (playerId !== this.currentPlayer.id) throw new Error("Bukan giliranmu!");
+  // Memainkan kartu dari tangan
+  playCards(playerId: string, cardIds: string[], targetId?: string) {
+    if (this.state.status !== "playing") return;
+    if (this.state.players[this.state.currentPlayerIndex].id !== playerId)
+      return;
+    if (this.state.pendingAction) return;
+
+    if (this.state.gameMode === "online") {
+      this.socket?.send(
+        JSON.stringify({ type: "PLAY_CARDS", playerId, cardIds, targetId }),
+      );
+      return;
+    }
 
     const player = this.currentPlayer;
-    const cardIndex = player.hand.findIndex(c => c.id === cardId);
-    
-    if (cardIndex === -1) return;
 
-    const [card] = player.hand.splice(cardIndex, 1);
-    this.state.discardPile.push(card);
+    // Cari kartu
+    const cardsToPlay: Card[] = [];
+    for (const cid of cardIds) {
+      const idx = player.hand.findIndex((c) => c.id === cid);
+      if (idx !== -1) {
+        cardsToPlay.push(player.hand[idx]);
+      }
+    }
 
-    // TODO: Implementasi logika efek tiap kartu (Attack, Skip, dll)
-    console.log(`Pemain ${player.name} memainkan ${card.name}`);
+    if (cardsToPlay.length !== cardIds.length) return; // Ada kartu yang tidak valid
+
+    // Hapus dari tangan & buang
+    for (const card of cardsToPlay) {
+      const idx = player.hand.findIndex((c) => c.id === card.id);
+      player.hand.splice(idx, 1);
+      this.state.discardPile.push(card);
+    }
+
+    // Reset pending action
+    this.state.pendingAction = null;
+
+    if (cardsToPlay.length === 1) {
+      const card = cardsToPlay[0];
+      this.logAction(`${player.name} memainkan ${card.type}!`);
+      switch (card.type) {
+        case "Attack":
+          this.moveToNextPlayer(2);
+          break;
+        case "Skip":
+          this.endCurrentTurn();
+          break;
+        case "Shuffle":
+          this.state.deck = shuffle(this.state.deck);
+          audio.playShuffle();
+          break;
+        case "SeeTheFuture": {
+          const peek = this.state.deck.slice(-3).reverse();
+          this.state.pendingAction = {
+            type: "SeeTheFuture",
+            cards: peek,
+            playerId,
+          };
+          break;
+        }
+        case "Favor":
+          if (targetId) this.stealRandomCard(playerId, targetId);
+          break;
+        case "Reverse":
+          this.state.playDirection *= -1;
+          this.endCurrentTurn();
+          break;
+        case "TargetedAttack":
+          if (targetId) {
+            this.state.currentTurnRemaining = 0;
+            const targetIdx = this.state.players.findIndex(
+              (p) => p.id === targetId,
+            );
+            if (targetIdx !== -1) {
+              this.state.currentPlayerIndex = targetIdx;
+              this.state.currentTurnRemaining = 2;
+              this.checkWinCondition();
+              if (this.state.status === "playing" && this.currentPlayer.isBot) {
+                this.triggerBotTurn();
+              }
+            }
+          }
+          break;
+        case "PersonalAttack":
+          this.state.currentTurnRemaining += 3;
+          break;
+        case "SuperSkip":
+          this.state.currentTurnRemaining = 0;
+          this.moveToNextPlayer();
+          break;
+        case "DrawFromTheBottom": {
+          const bottomCard = this.state.deck.shift();
+          if (bottomCard) {
+            this.logAction(
+              `${this.currentPlayer.name} menarik kartu dari bawah.`,
+            );
+            if (bottomCard.type === "ExplodingKitten") {
+              this.handleExplosion(this.currentPlayer, bottomCard);
+            } else {
+              this.currentPlayer.hand.push(bottomCard);
+              this.endCurrentTurn();
+            }
+          }
+          break;
+        }
+        case "SwapTopAndBottom": {
+          if (this.state.deck.length > 1) {
+            const top = this.state.deck.pop()!;
+            const bottom = this.state.deck.shift()!;
+            this.state.deck.push(bottom); // old bottom becomes top
+            this.state.deck.unshift(top); // old top becomes bottom
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    } else if (
+      cardsToPlay.length === 2 &&
+      cardsToPlay[0].type === cardsToPlay[1].type
+    ) {
+      this.logAction(`${player.name} memainkan Pair ${cardsToPlay[0].type}!`);
+      // 2 Cat cards (atau kartu lain yang kembar)
+      if (targetId) this.stealRandomCard(playerId, targetId);
+    }
+  }
+
+  resolvePendingAction() {
+    if (!this.state.pendingAction) return;
+
+    if (this.state.gameMode === "online") {
+      this.socket?.send(
+        JSON.stringify({
+          type: "RESOLVE_PENDING",
+          playerId: this.localPlayerId,
+        }),
+      );
+      return;
+    }
+
+    this.state.pendingAction = null;
+  }
+
+  resolveDefuse(index: number) {
+    if (this.state.pendingAction?.type !== "Defuse") return;
+    const { kitten } = this.state.pendingAction;
+    this.state.deck.splice(index, 0, kitten);
+    this.state.pendingAction = null;
+    this.endCurrentTurn();
+  }
+
+  private stealRandomCard(playerId: string, targetId: string) {
+    const player = this.state.players.find((p) => p.id === playerId);
+    const target = this.state.players.find((p) => p.id === targetId);
+    if (!player || !target) return;
+
+    if (target && target.hand.length > 0) {
+      const randomIndex = Math.floor(Math.random() * target.hand.length);
+      const [stolenCard] = target.hand.splice(randomIndex, 1);
+      player.hand.push(stolenCard);
+      this.logAction(`${player.name} mencuri kartu dari ${target.name}!`);
+    }
   }
 
   // ============================
@@ -127,50 +424,97 @@ export class GameStore {
   // ============================
 
   private handleExplosion(player: Player, kitten: Card) {
-    // Cek apakah punya Defuse
-    const defuseIndex = player.hand.findIndex(c => c.type === 'Defuse');
-    
+    const defuseIndex = player.hand.findIndex((c) => c.type === "Defuse");
     if (defuseIndex !== -1) {
-      // Punya Defuse: Selamat!
+      // Punya defuse, selamat
       const [defuse] = player.hand.splice(defuseIndex, 1);
       this.state.discardPile.push(defuse);
-      
-      // Secara aturan, pemain memasukkan Kitten kembali ke deck secara rahasia.
-      // Untuk MVP, kita letakkan kembali ke posisi acak di dalam deck.
-      const insertPosition = Math.floor(Math.random() * (this.state.deck.length + 1));
-      this.state.deck.splice(insertPosition, 0, kitten);
-      
-      this.nextTurn();
+      this.logAction(`${player.name} menjinakkan bom!`);
+
+      if (player.isBot) {
+        // Bot otomatis menaruh di tempat acak
+        const randomPos = Math.floor(
+          Math.random() * (this.state.deck.length + 1),
+        );
+        this.state.deck.splice(randomPos, 0, kitten);
+        this.endCurrentTurn();
+      } else {
+        // Player manual memilih
+        this.state.pendingAction = {
+          type: "Defuse",
+          playerId: player.id,
+          kitten: kitten,
+        };
+      }
     } else {
       // Meledak dan mati
+      audio.playExplosion();
+      this.logAction(`${player.name} meledak!`);
       player.isAlive = false;
       this.state.discardPile.push(kitten); // Buang kitten
       // Buang semua kartunya
       this.state.discardPile.push(...player.hand);
       player.hand = [];
-      
+
       this.checkWinCondition();
-      if (this.state.status === 'playing') {
-        this.nextTurn();
+      if (this.state.status === "playing") {
+        this.endCurrentTurn(); // Move to next player if dead
       }
     }
   }
 
-  private nextTurn() {
+  private endCurrentTurn() {
+    // Kurangi giliran. Jika pemain sudah mati, langsung paksa ke 0 agar ganti pemain.
+    if (!this.currentPlayer.isAlive) {
+      this.state.currentTurnRemaining = 0;
+    } else {
+      this.state.currentTurnRemaining -= 1;
+    }
+
+    if (this.state.currentTurnRemaining <= 0) {
+      this.moveToNextPlayer();
+    } else {
+      // Masih ada giliran (akibat Attack)
+      if (this.currentPlayer.isBot) {
+        this.triggerBotTurn();
+      }
+    }
+  }
+
+  private moveToNextPlayer(turns: number = 1) {
+    // Lanjut ke pemain berikutnya (yang belum mati)
+    // Jika karena alasan HMR state sebelumnya error (NaN), reset ke 0
+    if (isNaN(this.state.currentPlayerIndex)) {
+      this.state.currentPlayerIndex = 0;
+    }
+
     do {
-      this.state.currentPlayerIndex = (this.state.currentPlayerIndex + 1) % this.state.players.length;
-    } while (!this.currentPlayer.isAlive);
+      const direction = this.state.playDirection || 1;
+      let nextIndex = this.state.currentPlayerIndex + direction;
+      if (nextIndex >= this.state.players.length) {
+        nextIndex = 0;
+      } else if (nextIndex < 0) {
+        nextIndex = this.state.players.length - 1;
+      }
+      this.state.currentPlayerIndex = nextIndex;
+    } while (!this.state.players[this.state.currentPlayerIndex].isAlive);
+
+    // Reset jumlah giliran (default 1)
+    this.state.currentTurnRemaining = turns;
+
+    // Cek kondisi menang
+    this.checkWinCondition();
 
     // Opsional: Jika pemain selanjutnya adalah BOT, trigger AI
-    if (this.currentPlayer.isBot) {
+    if (this.state.status === "playing" && this.currentPlayer.isBot) {
       this.triggerBotTurn();
     }
   }
 
   private checkWinCondition() {
-    const alivePlayers = this.state.players.filter(p => p.isAlive);
+    const alivePlayers = this.state.players.filter((p) => p.isAlive);
     if (alivePlayers.length === 1) {
-      this.state.status = 'finished';
+      this.state.status = "finished";
       this.state.winner = alivePlayers[0];
     }
   }
@@ -182,16 +526,125 @@ export class GameStore {
   private triggerBotTurn() {
     // Delay sedikit agar terasa natural
     setTimeout(() => {
-      if (this.state.status !== 'playing') return;
+      if (this.state.status !== "playing") return;
       if (!this.currentPlayer.isAlive || !this.currentPlayer.isBot) return;
 
-      // Logika bot super sederhana: Langsung draw card.
-      // (Bisa dikembangkan untuk memainkan kartu terlebih dahulu)
+      // Di mode online, hanya pemain pertama (host) yang menjalankan AI agar tidak bertabrakan
+      if (
+        this.state.gameMode === "online" &&
+        this.state.players[0].id !== this.localPlayerId
+      ) {
+        return;
+      }
+
+      const hand = this.currentPlayer.hand;
+      const playAction = Math.random() > 0.4; // 60% chance to play an action
+
+      if (playAction) {
+        // Cari kartu aksi yang bisa dimainkan
+        const actionableCards = hand.filter((c) =>
+          [
+            "Attack",
+            "TargetedAttack",
+            "PersonalAttack",
+            "Skip",
+            "SuperSkip",
+            "Reverse",
+            "Shuffle",
+            "Favor",
+            "SeeTheFuture",
+            "SwapTopAndBottom",
+            "DrawFromTheBottom",
+          ].includes(c.type),
+        );
+
+        if (actionableCards.length > 0) {
+          const cardToPlay =
+            actionableCards[Math.floor(Math.random() * actionableCards.length)];
+
+          let targetId: string | undefined = undefined;
+          if (
+            cardToPlay.type === "Favor" ||
+            cardToPlay.type === "TargetedAttack"
+          ) {
+            const validTargets = this.state.players.filter(
+              (p) =>
+                p.id !== this.currentPlayer.id &&
+                p.isAlive &&
+                p.hand.length > 0,
+            );
+            if (validTargets.length > 0) {
+              targetId =
+                validTargets[Math.floor(Math.random() * validTargets.length)]
+                  .id;
+            } else {
+              // Tidak ada target, lewati dan ambil kartu
+              this.drawCard(this.currentPlayer.id);
+              return;
+            }
+          }
+
+          this.playCards(this.currentPlayer.id, [cardToPlay.id], targetId);
+
+          // Jika kartu tidak mengakhiri giliran, panggil AI lagi
+          const endsTurnCards = [
+            "Attack",
+            "TargetedAttack",
+            "Skip",
+            "SuperSkip",
+            "Reverse",
+            "DrawFromTheBottom",
+          ];
+          if (!endsTurnCards.includes(cardToPlay.type)) {
+            this.triggerBotTurn();
+          }
+          return;
+        }
+
+        // Coba mainkan sepasang kartu (Pair)
+        const typeCounts = new SvelteMap<string, string[]>();
+        for (const c of hand) {
+          if (["Defuse", "ExplodingKitten"].includes(c.type)) continue;
+          if (!typeCounts.has(c.type)) typeCounts.set(c.type, []);
+          typeCounts.get(c.type)!.push(c.id);
+        }
+
+        for (const [, ids] of typeCounts.entries()) {
+          if (ids.length >= 2) {
+            const validTargets = this.state.players.filter(
+              (p) =>
+                p.id !== this.currentPlayer.id &&
+                p.isAlive &&
+                p.hand.length > 0,
+            );
+            if (validTargets.length > 0) {
+              const targetId =
+                validTargets[Math.floor(Math.random() * validTargets.length)]
+                  .id;
+              this.playCards(this.currentPlayer.id, [ids[0], ids[1]], targetId);
+              this.triggerBotTurn(); // Memainkan pair tidak mengakhiri giliran
+              return;
+            }
+          }
+        }
+      }
+
+      // Jika tidak main kartu (atau gagal main), akhiri dengan mengambil kartu
       this.drawCard(this.currentPlayer.id);
-      
     }, 1500); // 1.5 detik
   }
 }
 
-// Singleton store instance export
-export const gameStore = new GameStore();
+// Singleton store instance export with HMR persistence
+const getGlobalStore = () => {
+  if (typeof window !== "undefined") {
+    const globalWindow = window as unknown as { __gameStore: GameStore };
+    if (!globalWindow.__gameStore) {
+      globalWindow.__gameStore = new GameStore();
+    }
+    return globalWindow.__gameStore;
+  }
+  return new GameStore();
+};
+
+export const gameStore = getGlobalStore();
