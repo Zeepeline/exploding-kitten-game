@@ -58,7 +58,30 @@
   </div>
 {/if}
 
-{#if gameStore.state.pendingAction && gameStore.state.pendingAction.type !== 'Defuse'}
+{#if gameStore.state.pendingAction?.type === 'PlaceImplodingKitten' && ('playerId' in gameStore.state.pendingAction && gameStore.state.pendingAction.playerId === gameStore.localPlayer.id)}
+  <div class="fixed top-0 left-0 w-screen h-screen bg-black/90 flex flex-col items-center justify-center z-120 p-6">
+    <div class="bg-brand-offwhite border-chunky-lg rounded-4xl p-6 md:p-10 text-center w-[95%] max-w-xl shadow-chunky-xl">
+      <h1 class="text-4xl md:text-5xl font-extrabold text-brand-red uppercase tracking-tighter rotate-1 text-shadow-chunky mb-2">
+        IMPLODING KITTEN!
+      </h1>
+      <p class="text-lg md:text-xl font-bold text-brand-dark mb-8">Pilih posisi untuk mengembalikan Imploding Kitten secara Face-Up:</p>
+      
+      <div class="flex flex-col gap-4 w-full">
+        <button class="w-full p-4 bg-accent-blue text-white font-extrabold text-xl border-chunky rounded-2xl cursor-pointer shadow-[4px_4px_0px_var(--color-brand-dark)] hover:-translate-y-1 hover:shadow-[6px_6px_0px_var(--color-brand-dark)] transition-all uppercase" onclick={() => gameStore.resolveDefuse(gameStore.state.deck.length)}>
+          Paling Atas
+        </button>
+        <button class="w-full p-4 bg-accent-yellow text-brand-dark font-extrabold text-xl border-chunky rounded-2xl cursor-pointer shadow-[4px_4px_0px_var(--color-brand-dark)] hover:-translate-y-1 hover:shadow-[6px_6px_0px_var(--color-brand-dark)] transition-all uppercase" onclick={() => gameStore.resolveDefuse(Math.floor(Math.random() * gameStore.state.deck.length))}>
+          Acak (Tengah)
+        </button>
+        <button class="w-full p-4 bg-accent-red text-white font-extrabold text-xl border-chunky rounded-2xl cursor-pointer shadow-[4px_4px_0px_var(--color-brand-dark)] hover:-translate-y-1 hover:shadow-[6px_6px_0px_var(--color-brand-dark)] transition-all uppercase" onclick={() => gameStore.resolveDefuse(0)}>
+          Paling Bawah
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if gameStore.state.pendingAction && gameStore.state.pendingAction.type !== 'Defuse' && gameStore.state.pendingAction.type !== 'PlaceImplodingKitten'}
   {#if gameStore.state.pendingAction.type === 'GarbageCollection' || ('playerId' in gameStore.state.pendingAction && gameStore.state.pendingAction.playerId === gameStore.localPlayer.id)}
   <div class="fixed top-0 left-0 w-screen h-screen bg-black/80 flex items-center justify-center z-100">
     <div class="bg-brand-offwhite border-chunky-lg rounded-3xl p-6 md:p-10 text-center w-[95%] max-w-[150] shadow-[16px_16px_0px_rgba(0,0,0,0.6)] overflow-x-auto">

@@ -14,7 +14,7 @@
 
   let needsTarget = $derived(
     selectedCards.length > 0 && 
-    (['Favor', 'TargetedAttack'].includes(gameStore.localPlayer.hand.find((c: Card) => c.id === selectedCards[0])?.type || '') || selectedCards.length === 2)
+    (['Favor', 'TargetedAttack', 'Mark', 'CurseOfTheCatButt'].includes(gameStore.localPlayer.hand.find((c: Card) => c.id === selectedCards[0])?.type || '') || selectedCards.length === 2)
   );
 </script>
 

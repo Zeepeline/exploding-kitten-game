@@ -28,17 +28,22 @@
     <!-- Fanned card backs behind avatar -->
     {#if p.isAlive && p.hand.length > 0}
       <div class="relative w-24 h-10 md:w-32 md:h-14 -mb-2 md:-mb-3 z-0">
-        {#each Array.from({length: Math.min(p.hand.length, 7)}, (__, idx) => idx) as cardIdx (cardIdx)}
-          {@const totalCards = Math.min(p.hand.length, 7)}
+        {#each p.hand as card, cardIdx (card.id)}
+          {@const totalCards = p.hand.length}
           {@const fanAngle = totalCards === 1 ? 0 : -30 + (60 / (totalCards - 1)) * cardIdx}
           {@const fanX = totalCards === 1 ? 0 : -20 + (40 / (totalCards - 1)) * cardIdx}
           <div 
-            class="absolute left-1/2 bottom-0 w-5 h-8 md:w-7 md:h-10 bg-brand-red border-[1.5px] border-brand-dark rounded-sm shadow-[1px_1px_0px_rgba(0,0,0,0.4)]"
+            class="absolute left-1/2 bottom-0 w-5 h-8 md:w-7 md:h-10 border-[1.5px] border-brand-dark rounded-sm shadow-[1px_1px_0px_rgba(0,0,0,0.4)] transition-all {card.isMarked ? 'z-50 -translate-y-6 scale-150 border-brand-red shadow-lg' : 'bg-brand-red z-0'}"
             style="transform: translateX(-50%) translateX({fanX}px) rotate({fanAngle}deg); transform-origin: bottom center;"
           >
-            <div class="w-full h-full rounded-sm flex items-center justify-center" style="background-image: repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(0,0,0,0.1) 3px, rgba(0,0,0,0.1) 6px);">
-              <span class="text-[4px] md:text-[5px] text-white font-bold">EK</span>
-            </div>
+            {#if card.isMarked}
+              <img src={getCardImage(card.type)} class="w-full h-full object-cover rounded-[1px]" alt={card.type} />
+              <div class="absolute -top-2 -right-2 bg-brand-red text-white text-[5px] md:text-[6px] font-black px-1 rounded-full border border-white rotate-12">MARKED</div>
+            {:else}
+              <div class="w-full h-full rounded-sm flex items-center justify-center" style="background-image: repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(0,0,0,0.1) 3px, rgba(0,0,0,0.1) 6px);">
+                <span class="text-[4px] md:text-[5px] text-white font-bold">EK</span>
+              </div>
+            {/if}
           </div>
         {/each}
       </div>

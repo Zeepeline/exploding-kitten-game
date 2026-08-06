@@ -146,7 +146,39 @@ export function generateStandardDeck(): Card[] {
         "Tarik semua bom ke atas deck, akhiri giliranmu.",
       ),
     );
-
+  // Fase 3 Expansion Cards (New Mechanics)
+  for (let i = 0; i < 1; i++)
+    deck.push(
+      createCard(
+        "ImplodingKitten",
+        "ImplodingKitten",
+        "Kitten meledak yang tidak bisa di-Defuse! Jika diambil face-down, taruh kembali face-up.",
+      ),
+    );
+  for (let i = 0; i < 1; i++)
+    deck.push(
+      createCard(
+        "StreakingKitten",
+        "StreakingKitten",
+        "Memungkinkanmu menyimpan 1 Exploding Kitten di tangan tanpa meledak.",
+      ),
+    );
+  for (let i = 0; i < 2; i++)
+    deck.push(
+      createCard(
+        "CurseOfTheCatButt",
+        "CurseOfTheCatButt",
+        "Buat 1 lawan bermain buta (kartu mereka terbalik).",
+      ),
+    );
+  for (let i = 0; i < 3; i++)
+    deck.push(
+      createCard(
+        "Mark",
+        "Mark",
+        "Tandai 1 kartu lawan secara acak agar semua orang bisa melihatnya.",
+      ),
+    );
   // Add Cat Cards (Pairs)
   const catTypes: CardType[] = [
     "Tacocat",

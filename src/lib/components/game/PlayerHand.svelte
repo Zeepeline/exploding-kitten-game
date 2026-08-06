@@ -104,7 +104,7 @@
       draggable="true"
       class="relative transition-all duration-300 pointer-events-auto hover:-translate-y-4 cursor-pointer outline-none"
       style="
-        margin-top: 100px;
+        margin-top: 40px;
         z-index: {isSelected ? 100 : index};
         transform: rotate({rotation}deg) translateY({translateY}px);
         width: 130px;
@@ -122,11 +122,14 @@
     >
       <div class="relative w-full">
         <img 
-          src={getCardImage(card.type)} 
-          class="w-full rounded-lg md:rounded-xl border-[3px] md:border-4 {isSelected ? 'border-accent-yellow shadow-[0_0_15px_rgba(252,211,77,0.8)]' : 'border-brand-dark shadow-[2px_2px_0px_var(--color-brand-dark)] md:shadow-[4px_4px_0px_var(--color-brand-dark)]'} pointer-events-none transition-colors" 
-          alt={card.type} 
+          src={gameStore.localPlayer.isBlind && !card.isMarked ? '/cards/back.jpg' : getCardImage(card.type)} 
+          class="w-full rounded-lg md:rounded-xl border-[3px] md:border-4 {isSelected ? 'border-accent-yellow shadow-[0_0_15px_rgba(252,211,77,0.8)]' : card.isMarked ? 'border-brand-red shadow-[0_0_20px_rgba(255,0,0,0.8)]' : 'border-brand-dark shadow-[2px_2px_0px_var(--color-brand-dark)] md:shadow-[4px_4px_0px_var(--color-brand-dark)]'} pointer-events-none transition-colors" 
+          alt={gameStore.localPlayer.isBlind && !card.isMarked ? 'Hidden Card' : card.type} 
         />
-        {#if !['Attack', 'Skip', 'Favor', 'Shuffle', 'SeeTheFuture', 'ExplodingKitten', 'Defuse', 'Reverse', 'TargetedAttack', 'PersonalAttack', 'SuperSkip', 'DrawFromTheBottom', 'SwapTopAndBottom'].includes(card.type)}
+        {#if card.isMarked}
+          <div class="absolute -top-3 -right-3 bg-brand-red text-white text-xs font-black px-2 py-1 rounded-full border-2 border-white shadow-lg rotate-12 z-20">MARKED</div>
+        {/if}
+        {#if !(gameStore.localPlayer.isBlind && !card.isMarked) && !['Attack', 'Skip', 'Favor', 'Shuffle', 'SeeTheFuture', 'ExplodingKitten', 'ImplodingKitten', 'StreakingKitten', 'CurseOfTheCatButt', 'Mark', 'Defuse', 'Reverse', 'TargetedAttack', 'PersonalAttack', 'SuperSkip', 'DrawFromTheBottom', 'SwapTopAndBottom'].includes(card.type)}
           <div class="absolute bottom-2 left-1 right-1 bg-white/90 border-2 border-brand-dark rounded-md px-1 py-0.5 shadow-[2px_2px_0px_rgba(0,0,0,1)]">
             <span class="text-[10px] md:text-xs font-extrabold text-brand-dark leading-tight block text-center truncate">{card.name}</span>
           </div>

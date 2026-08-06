@@ -21,13 +21,19 @@ export type CardType =
   | 'PersonalAttack'
   | 'SuperSkip'
   | 'DrawFromTheBottom'
-  | 'SwapTopAndBottom';
+  | 'SwapTopAndBottom'
+  | 'ImplodingKitten'
+  | 'StreakingKitten'
+  | 'CurseOfTheCatButt'
+  | 'Mark';
 
 export interface Card {
   id: string;
   type: CardType;
   name: string;
   description: string;
+  isMarked?: boolean;
+  isFaceUp?: boolean;
 }
 
 export interface Player {
@@ -36,6 +42,7 @@ export interface Player {
   hand: Card[];
   isAlive: boolean;
   isBot: boolean;
+  isBlind?: boolean;
 }
 
 export interface SeeTheFutureAction {
@@ -62,7 +69,13 @@ export interface GarbageCollectionAction {
   submittedCards: Card[];
 }
 
-export type PendingAction = SeeTheFutureAction | AlterTheFutureAction | DefuseAction | GarbageCollectionAction;
+export interface PlaceImplodingKittenAction {
+  type: 'PlaceImplodingKitten';
+  playerId: string;
+  kitten: Card;
+}
+
+export type PendingAction = SeeTheFutureAction | AlterTheFutureAction | DefuseAction | GarbageCollectionAction | PlaceImplodingKittenAction;
 
 export interface InterruptionPending {
   cardIds: string[];

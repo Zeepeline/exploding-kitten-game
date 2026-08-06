@@ -17,6 +17,11 @@ export function getCardImage(type: string) {
   if (type === 'GarbageCollection') return '/cards/garbage_collection.jpg';
   if (type === 'CatomicBomb') return '/cards/catomic_bomb.jpg';
   if (type === 'FeralCat') return '/cards/cat_card_1.jpg'; // Using the alternative cat card
+  
+  if (type === 'ImplodingKitten') return '/cards/imploding_kitten.jpg';
+  if (type === 'StreakingKitten') return '/cards/streaking_kitten.jpg';
+  if (type === 'CurseOfTheCatButt') return '/cards/curse_of_the_cat_butt.jpg';
+  if (type === 'Mark') return '/cards/mark.jpg';
 
   // Semua Cat Cards (Tacocat, Cattermelon, dll) dan tipe kartu default lainnya
   return '/cards/cat_card.jpg';
