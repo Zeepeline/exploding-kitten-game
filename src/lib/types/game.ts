@@ -6,7 +6,11 @@ export type CardType =
   | 'Favor'
   | 'Shuffle'
   | 'SeeTheFuture'
+  | 'AlterTheFuture'
   | 'Nope'
+  | 'FeralCat'
+  | 'GarbageCollection'
+  | 'CatomicBomb'
   | 'Tacocat'
   | 'Cattermelon'
   | 'HairyPotatoCat'
@@ -40,13 +44,33 @@ export interface SeeTheFutureAction {
   playerId: string;
 }
 
+export interface AlterTheFutureAction {
+  type: 'AlterTheFuture';
+  cards: Card[];
+  playerId: string;
+}
+
 export interface DefuseAction {
   type: 'Defuse';
   playerId: string;
   kitten: Card;
 }
 
-export type PendingAction = SeeTheFutureAction | DefuseAction;
+export interface GarbageCollectionAction {
+  type: 'GarbageCollection';
+  pendingPlayerIds: string[];
+  submittedCards: Card[];
+}
+
+export type PendingAction = SeeTheFutureAction | AlterTheFutureAction | DefuseAction | GarbageCollectionAction;
+
+export interface InterruptionPending {
+  cardIds: string[];
+  playerId: string;
+  targetId?: string;
+  timeoutAt: number;
+  nopeCount: number;
+}
 
 export interface GameState {
   deck: Card[];
@@ -59,7 +83,9 @@ export interface GameState {
   gameMode: 'solo' | 'hotseat' | 'online' | null;
   winner: Player | null;
   pendingAction: PendingAction | null; // Untuk efek seperti See The Future
+  interruptionPending: InterruptionPending | null; // Untuk efek seperti See The Future
   actionLog: { id: number; message: string; timestamp: number } | null;
+  lastDrawnCard?: Card | null;
   actionHistory: { id: number; message: string; timestamp: number }[];
 }
 

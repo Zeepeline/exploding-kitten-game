@@ -1,0 +1,137 @@
+<script lang="ts">
+  import { gameStore } from '$lib/stores/game.svelte';
+  import type { Card } from '$lib/types/game';
+  import { getCardImage } from '$lib/utils/card';
+
+  let { 
+    selectedCards = $bindable([]),
+    onlongpress
+  } = $props<{
+    selectedCards: string[];
+    onlongpress?: (cardId: string) => void;
+  }>();
+
+  let holdTimer: ReturnType<typeof setTimeout> | null = null;
+  let isLongPress = false;
+
+  function handlePointerDown(e: PointerEvent, cardId: string) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    isLongPress = false;
+    if (holdTimer) clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      isLongPress = true;
+      if (onlongpress) onlongpress(cardId);
+    }, 500);
+  }
+
+  function handlePointerUp() {
+    if (holdTimer) clearTimeout(holdTimer);
+  }
+
+  function handleCardClick(cardId: string) {
+    if (isLongPress) return;
+    toggleCardSelection(cardId);
+  }
+
+  function toggleCardSelection(cardId: string) {
+    if (selectedCards.includes(cardId)) {
+      selectedCards = selectedCards.filter((id: string) => id !== cardId); // Unselect
+      return;
+    }
+    
+    const newCard = gameStore.localPlayer.hand.find((c: Card) => c.id === cardId);
+    if (!newCard) return;
+
+    if (selectedCards.length === 0) {
+      selectedCards = [cardId];
+    } else if (selectedCards.length === 1) {
+      const firstCard = gameStore.localPlayer.hand.find((c: Card) => c.id === selectedCards[0]);
+      if (firstCard && firstCard.type === newCard.type) {
+        selectedCards = [...selectedCards, cardId];
+      } else {
+        selectedCards = [cardId];
+      }
+    } else {
+      selectedCards = [cardId];
+    }
+  }
+
+  let draggedCardId = $state<string | null>(null);
+
+  function handleDragStart(e: DragEvent, cardId: string) {
+    draggedCardId = cardId;
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', cardId);
+    }
+  }
+
+  function handleDragOver(e: DragEvent) {
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'move';
+    }
+  }
+
+  function handleDrop(e: DragEvent, targetCardId: string) {
+    e.preventDefault();
+    if (!draggedCardId || draggedCardId === targetCardId) return;
+    
+    const hand = gameStore.localPlayer.hand;
+    const fromIdx = hand.findIndex(c => c.id === draggedCardId);
+    const toIdx = hand.findIndex(c => c.id === targetCardId);
+    
+    if (fromIdx !== -1 && toIdx !== -1) {
+      const newHand = [...hand];
+      const [movedCard] = newHand.splice(fromIdx, 1);
+      newHand.splice(toIdx, 0, movedCard);
+      
+      gameStore.reorderHand(newHand.map(c => c.id));
+    }
+    draggedCardId = null;
+  }
+</script>
+
+<div class="relative w-full flex justify-center pointer-events-none h-37.5 -mb-4 md:-mb-8" style="perspective: 1000px;">
+  {#each gameStore.localPlayer.hand as card, index (card.id)}
+    {@const isSelected = selectedCards.includes(card.id)}
+    {@const total = gameStore.localPlayer.hand.length}
+    {@const offset = index - (total - 1) / 2}
+    {@const rotation = offset * 4}
+    {@const translateY = Math.abs(offset) * 2 + (isSelected ? -30 : 0)}
+    
+    <button 
+      draggable="true"
+      class="relative transition-all duration-300 pointer-events-auto hover:-translate-y-4 cursor-pointer outline-none"
+      style="
+        margin-top: 100px;
+        z-index: {isSelected ? 100 : index};
+        transform: rotate({rotation}deg) translateY({translateY}px);
+        width: 130px;
+        margin-left: {index === 0 ? '0' : '-60px'};
+        opacity: {draggedCardId === card.id ? 0.5 : 1};
+      "
+      ondragstart={(e) => handleDragStart(e, card.id)}
+      ondragover={handleDragOver}
+      ondrop={(e) => handleDrop(e, card.id)}
+      onclick={() => handleCardClick(card.id)}
+      onpointerdown={(e) => handlePointerDown(e, card.id)}
+      onpointerup={handlePointerUp}
+      onpointercancel={handlePointerUp}
+      oncontextmenu={(e) => { e.preventDefault(); handlePointerUp(); }}
+    >
+      <div class="relative w-full">
+        <img 
+          src={getCardImage(card.type)} 
+          class="w-full rounded-lg md:rounded-xl border-[3px] md:border-4 {isSelected ? 'border-accent-yellow shadow-[0_0_15px_rgba(252,211,77,0.8)]' : 'border-brand-dark shadow-[2px_2px_0px_var(--color-brand-dark)] md:shadow-[4px_4px_0px_var(--color-brand-dark)]'} pointer-events-none transition-colors" 
+          alt={card.type} 
+        />
+        {#if !['Attack', 'Skip', 'Favor', 'Shuffle', 'SeeTheFuture', 'ExplodingKitten', 'Defuse', 'Reverse', 'TargetedAttack', 'PersonalAttack', 'SuperSkip', 'DrawFromTheBottom', 'SwapTopAndBottom'].includes(card.type)}
+          <div class="absolute bottom-2 left-1 right-1 bg-white/90 border-2 border-brand-dark rounded-md px-1 py-0.5 shadow-[2px_2px_0px_rgba(0,0,0,1)]">
+            <span class="text-[10px] md:text-xs font-extrabold text-brand-dark leading-tight block text-center truncate">{card.name}</span>
+          </div>
+        {/if}
+      </div>
+    </button>
+  {/each}
+</div>

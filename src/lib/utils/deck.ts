@@ -67,17 +67,85 @@ export function generateStandardDeck(): Card[] {
 
   // Fase 1 Expansion Cards
   for (let i = 0; i < 4; i++)
-    deck.push(createCard("Reverse", "Reverse", "Akhiri giliranmu dan balikkan arah putaran permainan."));
+    deck.push(createCard("Reverse", "Reverse", "Putar balik arah giliran."));
   for (let i = 0; i < 3; i++)
-    deck.push(createCard("TargetedAttack", "Targeted Attack", "Akhiri giliran tanpa ambil kartu, lalu pilih 1 pemain untuk mengambil 2 giliran."));
+    deck.push(
+      createCard(
+        "TargetedAttack",
+        "TargetedAttack",
+        "Serang pemain tertentu (mereka ambil 2 giliran).",
+      ),
+    );
   for (let i = 0; i < 4; i++)
-    deck.push(createCard("PersonalAttack", "Personal Attack", "Serang dirimu sendiri (tambah 3 giliranmu)."));
-  for (let i = 0; i < 2; i++)
-    deck.push(createCard("SuperSkip", "Super Skip", "Akhiri SEMUA giliranmu sekaligus tanpa mengambil kartu."));
-  for (let i = 0; i < 4; i++)
-    deck.push(createCard("DrawFromTheBottom", "Draw From Bottom", "Akhiri giliran dengan mengambil kartu dari paling bawah tumpukan."));
+    deck.push(
+      createCard(
+        "PersonalAttack",
+        "PersonalAttack",
+        "Serang dirimu sendiri (tambah 3 giliranmu).",
+      ),
+    );
+  for (let i = 0; i < 1; i++)
+    deck.push(
+      createCard("SuperSkip", "SuperSkip", "Akhiri semua giliranmu saat ini."),
+    );
   for (let i = 0; i < 3; i++)
-    deck.push(createCard("SwapTopAndBottom", "Swap Top & Bottom", "Tukar kartu paling atas dan paling bawah pada tumpukan."));
+    deck.push(
+      createCard(
+        "DrawFromTheBottom",
+        "DrawFromTheBottom",
+        "Ambil kartu dari paling bawah deck.",
+      ),
+    );
+  for (let i = 0; i < 3; i++)
+    deck.push(
+      createCard(
+        "SwapTopAndBottom",
+        "SwapTopAndBottom",
+        "Tukar kartu teratas dan terbawah deck.",
+      ),
+    );
+
+  // Fase 2 Expansion Cards
+  for (let i = 0; i < 5; i++)
+    deck.push(
+      createCard(
+        "Nope",
+        "Nope",
+        "Batalkan aksi pemain lain (bisa di-Nope lagi).",
+      ),
+    );
+  for (let i = 0; i < 3; i++)
+    deck.push(
+      createCard(
+        "AlterTheFuture",
+        "AlterTheFuture",
+        "Lihat 3 kartu teratas & ubah urutannya.",
+      ),
+    );
+  for (let i = 0; i < 4; i++)
+    deck.push(
+      createCard(
+        "FeralCat",
+        "FeralCat",
+        "Gunakan sebagai kartu kucing jenis apa pun.",
+      ),
+    );
+  for (let i = 0; i < 1; i++)
+    deck.push(
+      createCard(
+        "GarbageCollection",
+        "GarbageCollection",
+        "Semua pemain mengembalikan 1 kartu ke deck.",
+      ),
+    );
+  for (let i = 0; i < 1; i++)
+    deck.push(
+      createCard(
+        "CatomicBomb",
+        "CatomicBomb",
+        "Tarik semua bom ke atas deck, akhiri giliranmu.",
+      ),
+    );
 
   // Add Cat Cards (Pairs)
   const catTypes: CardType[] = [

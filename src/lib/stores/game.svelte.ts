@@ -1,5 +1,5 @@
 import PartySocket from "partysocket";
-import { SvelteMap } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import type { Card, GameState, Player } from "../types/game";
 import { audio } from "../utils/audio";
 import { createCard, generateStandardDeck, shuffle } from "../utils/deck";
@@ -8,6 +8,8 @@ export class GameStore {
   socket: PartySocket | null = null;
   localPlayerId: string | null = null;
   roomId: string | null = null;
+  private botNopedHistory: SvelteSet<string> = new SvelteSet();
+  private offlineInterruptionTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Svelte 5 runes for reactive state
   state = $state<GameState>({
@@ -20,9 +22,11 @@ export class GameStore {
     gameMode: null,
     winner: null,
     pendingAction: null,
+    lastDrawnCard: null,
     actionLog: null,
     actionHistory: [],
     playDirection: 1,
+    interruptionPending: null,
   });
 
   private logCounter = 0;
@@ -50,7 +54,9 @@ export class GameStore {
           type: "ADD_PLAYER",
           name,
           isBot,
-          playerId: this.localPlayerId,
+          playerId: isBot
+            ? Math.random().toString(36).substring(2, 9)
+            : this.localPlayerId,
         }),
       );
       return;
@@ -81,7 +87,19 @@ export class GameStore {
     if (mode === "online") {
       this.roomId =
         roomId || Math.random().toString(36).substring(2, 6).toUpperCase();
-      this.localPlayerId = Math.random().toString(36).substring(2, 9);
+
+      // Persist localPlayerId across reloads
+      if (typeof window !== "undefined") {
+        const storedId = sessionStorage.getItem("localPlayerId");
+        if (storedId) {
+          this.localPlayerId = storedId;
+        } else {
+          this.localPlayerId = Math.random().toString(36).substring(2, 9);
+          sessionStorage.setItem("localPlayerId", this.localPlayerId);
+        }
+      } else {
+        this.localPlayerId = Math.random().toString(36).substring(2, 9);
+      }
 
       this.socket = new PartySocket({
         host: "127.0.0.1:1999", // PartyKit Dev Server
@@ -91,7 +109,67 @@ export class GameStore {
       this.socket.addEventListener("message", (e) => {
         const data = JSON.parse(e.data);
         if (data.type === "SYNC") {
+          const wasPlaying = this.state.status === "playing";
+          const oldIndex = this.state.currentPlayerIndex;
+          const oldInterruption = this.state.interruptionPending;
+
           this.state = data.state;
+
+          const isPlaying = this.state.status === "playing";
+          const newIndex = this.state.currentPlayerIndex;
+
+          if (isPlaying && this.state.players[0]?.id === this.localPlayerId) {
+            // Jika ada aksi tertunda (seperti GarbageCollection) yang melibatkan bot
+            if (this.state.pendingAction?.type === "GarbageCollection") {
+              const pendingBotIds =
+                this.state.pendingAction.pendingPlayerIds.filter((pid) => {
+                  const p = this.state.players.find((x) => x.id === pid);
+                  return p?.isBot;
+                });
+
+              if (pendingBotIds.length > 0) {
+                // Pilih kartu acak untuk setiap bot
+                pendingBotIds.forEach((botId) => {
+                  const botPlayer = this.state.players.find(
+                    (p) => p.id === botId,
+                  );
+                  if (botPlayer && botPlayer.hand.length > 0) {
+                    const randomCardId =
+                      botPlayer.hand[
+                        Math.floor(Math.random() * botPlayer.hand.length)
+                      ].id;
+                    setTimeout(
+                      () => {
+                        this.resolvePendingAction({
+                          playerId: botId,
+                          garbageCardId: randomCardId,
+                        });
+                      },
+                      1000 + Math.random() * 1000,
+                    );
+                  }
+                });
+              }
+            }
+
+            if (this.state.interruptionPending) {
+              this.checkBotInterruptions();
+            }
+
+            // Jika giliran bot
+            if (this.currentPlayer.isBot) {
+              const interruptionJustEnded =
+                oldInterruption !== null &&
+                this.state.interruptionPending === null;
+              if (
+                !wasPlaying ||
+                oldIndex !== newIndex ||
+                interruptionJustEnded
+              ) {
+                this.triggerBotTurn();
+              }
+            }
+          }
         }
       });
     }
@@ -223,6 +301,11 @@ export class GameStore {
       return;
     }
 
+    if (this.state.interruptionPending) {
+      console.log("[gameStore.drawCard] Aborted: Interruption Pending");
+      return;
+    }
+
     if (this.state.gameMode === "online") {
       console.log(
         "[gameStore.drawCard] Mode online: Sending DRAW_CARD to server",
@@ -247,6 +330,10 @@ export class GameStore {
 
     this.logAction(`${player.name} menarik kartu.`);
 
+    if (player.id === this.localPlayer.id) {
+      this.state.lastDrawnCard = card;
+    }
+
     if (card.type === "ExplodingKitten") {
       this.handleExplosion(player, card);
     } else {
@@ -258,18 +345,9 @@ export class GameStore {
   // Memainkan kartu dari tangan
   playCards(playerId: string, cardIds: string[], targetId?: string) {
     if (this.state.status !== "playing") return;
-    if (this.state.players[this.state.currentPlayerIndex].id !== playerId)
-      return;
-    if (this.state.pendingAction) return;
 
-    if (this.state.gameMode === "online") {
-      this.socket?.send(
-        JSON.stringify({ type: "PLAY_CARDS", playerId, cardIds, targetId }),
-      );
-      return;
-    }
-
-    const player = this.currentPlayer;
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (!player) return;
 
     // Cari kartu
     const cardsToPlay: Card[] = [];
@@ -281,121 +359,346 @@ export class GameStore {
     }
 
     if (cardsToPlay.length !== cardIds.length) return; // Ada kartu yang tidak valid
+    if (cardsToPlay.length === 0) return;
 
-    // Hapus dari tangan & buang
+    // Cek apakah Nope
+    if (cardsToPlay[0].type === "Nope") {
+      if (!this.state.interruptionPending) return; // Tidak ada yang bisa di-nope
+    } else {
+      // Bukan Nope, harus giliran sendiri
+      if (this.state.players[this.state.currentPlayerIndex].id !== playerId)
+        return;
+      if (this.state.pendingAction) return;
+    }
+
+    if (this.state.gameMode === "online") {
+      this.socket?.send(
+        JSON.stringify({ type: "PLAY_CARDS", playerId, cardIds, targetId }),
+      );
+      return;
+    }
+
+    // --- LOGIKA OFFLINE ---
+
+    if (cardsToPlay[0].type === "Nope") {
+      this.removeCardsFromHandAndDiscard(player, cardsToPlay);
+      this.state.interruptionPending!.nopeCount++;
+      this.state.interruptionPending!.timeoutAt = Date.now() + 5000;
+
+      // Reset timer offline
+      if (this.offlineInterruptionTimer)
+        clearTimeout(this.offlineInterruptionTimer);
+      this.offlineInterruptionTimer = setTimeout(
+        () => this.resolveInterruptionOffline(),
+        5000,
+      );
+      this.checkBotInterruptions();
+      return;
+    }
+
+    this.removeCardsFromHandAndDiscard(player, cardsToPlay);
+
+    this.state.interruptionPending = {
+      cardIds,
+      playerId,
+      targetId,
+      nopeCount: 0,
+      timeoutAt: Date.now() + 5000,
+    };
+
+    if (this.offlineInterruptionTimer)
+      clearTimeout(this.offlineInterruptionTimer);
+    this.offlineInterruptionTimer = setTimeout(
+      () => this.resolveInterruptionOffline(),
+      5000,
+    );
+    this.checkBotInterruptions();
+  }
+
+  private checkBotInterruptions() {
+    if (!this.state.interruptionPending) return;
+
+    const historyKey = `${this.state.interruptionPending.timeoutAt}_${this.state.interruptionPending.nopeCount}`;
+    if (this.botNopedHistory.has(historyKey)) return;
+    this.botNopedHistory.add(historyKey);
+
+    const pending = this.state.interruptionPending;
+    const botsWithNope = this.state.players.filter(
+      (p) => p.isAlive && p.isBot && p.hand.some((c) => c.type === "Nope"),
+    );
+
+    for (const bot of botsWithNope) {
+      const isTargeted =
+        pending.targetId === bot.id ||
+        (pending.targetId === undefined && pending.playerId !== bot.id);
+      const chance = isTargeted ? 0.8 : 0.2;
+
+      if (Math.random() < chance) {
+        const nopeCard = bot.hand.find((c) => c.type === "Nope");
+        if (nopeCard) {
+          setTimeout(
+            () => {
+              if (
+                this.state.interruptionPending?.timeoutAt === pending.timeoutAt &&
+                this.state.interruptionPending.nopeCount === pending.nopeCount
+              ) {
+                this.playCards(bot.id, [nopeCard.id]);
+              }
+            },
+            1000 + Math.random() * 2000,
+          );
+          break; // Only one bot tries to Nope at a time
+        }
+      }
+    }
+  }
+
+  private removeCardsFromHandAndDiscard(player: Player, cardsToPlay: Card[]) {
     for (const card of cardsToPlay) {
       const idx = player.hand.findIndex((c) => c.id === card.id);
       player.hand.splice(idx, 1);
       this.state.discardPile.push(card);
     }
+  }
 
-    // Reset pending action
-    this.state.pendingAction = null;
+  private resolveInterruptionOffline() {
+    if (!this.state.interruptionPending) return;
 
-    if (cardsToPlay.length === 1) {
-      const card = cardsToPlay[0];
-      this.logAction(`${player.name} memainkan ${card.type}!`);
-      switch (card.type) {
-        case "Attack":
-          this.moveToNextPlayer(2);
-          break;
-        case "Skip":
-          this.endCurrentTurn();
-          break;
-        case "Shuffle":
-          this.state.deck = shuffle(this.state.deck);
-          audio.playShuffle();
-          break;
-        case "SeeTheFuture": {
-          const peek = this.state.deck.slice(-3).reverse();
-          this.state.pendingAction = {
-            type: "SeeTheFuture",
-            cards: peek,
-            playerId,
-          };
-          break;
-        }
-        case "Favor":
-          if (targetId) this.stealRandomCard(playerId, targetId);
-          break;
-        case "Reverse":
-          this.state.playDirection *= -1;
-          this.endCurrentTurn();
-          break;
-        case "TargetedAttack":
-          if (targetId) {
-            this.state.currentTurnRemaining = 0;
-            const targetIdx = this.state.players.findIndex(
-              (p) => p.id === targetId,
-            );
-            if (targetIdx !== -1) {
-              this.state.currentPlayerIndex = targetIdx;
-              this.state.currentTurnRemaining = 2;
-              this.checkWinCondition();
-              if (this.state.status === "playing" && this.currentPlayer.isBot) {
-                this.triggerBotTurn();
-              }
-            }
-          }
-          break;
-        case "PersonalAttack":
-          this.state.currentTurnRemaining += 3;
-          break;
-        case "SuperSkip":
-          this.state.currentTurnRemaining = 0;
-          this.moveToNextPlayer();
-          break;
-        case "DrawFromTheBottom": {
-          const bottomCard = this.state.deck.shift();
-          if (bottomCard) {
-            this.logAction(
-              `${this.currentPlayer.name} menarik kartu dari bawah.`,
-            );
-            if (bottomCard.type === "ExplodingKitten") {
-              this.handleExplosion(this.currentPlayer, bottomCard);
-            } else {
-              this.currentPlayer.hand.push(bottomCard);
-              this.endCurrentTurn();
-            }
-          }
-          break;
-        }
-        case "SwapTopAndBottom": {
-          if (this.state.deck.length > 1) {
-            const top = this.state.deck.pop()!;
-            const bottom = this.state.deck.shift()!;
-            this.state.deck.push(bottom); // old bottom becomes top
-            this.state.deck.unshift(top); // old top becomes bottom
-          }
-          break;
-        }
-        default:
-          break;
+    const { cardIds, playerId, targetId, nopeCount } =
+      this.state.interruptionPending;
+    this.state.interruptionPending = null;
+
+    if (nopeCount % 2 !== 0) {
+      this.logAction("Aksi DIBATALKAN (NOPED)!");
+      if (this.state.status === "playing" && this.currentPlayer.isBot) {
+        this.triggerBotTurn();
       }
-    } else if (
-      cardsToPlay.length === 2 &&
-      cardsToPlay[0].type === cardsToPlay[1].type
-    ) {
-      this.logAction(`${player.name} memainkan Pair ${cardsToPlay[0].type}!`);
-      // 2 Cat cards (atau kartu lain yang kembar)
+      return;
+    }
+
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (!player) return;
+
+    const isPair = cardIds.length === 2;
+    if (isPair) {
+      this.logAction(`${player.name} memainkan Pair!`);
       if (targetId) this.stealRandomCard(playerId, targetId);
+      if (this.state.status === "playing" && this.currentPlayer.isBot) {
+        this.triggerBotTurn();
+      }
+      return;
+    }
+
+    const card = this.state.discardPile.find((c) => c.id === cardIds[0]);
+    if (!card) {
+      if (this.state.status === "playing" && this.currentPlayer.isBot) {
+        this.triggerBotTurn();
+      }
+      return;
+    }
+
+    this.logAction(`${player.name} mengeksekusi ${card.type}!`);
+
+    switch (card.type) {
+      case "Attack":
+        this.moveToNextPlayer(2);
+        break;
+      case "Skip":
+        this.endCurrentTurn();
+        break;
+      case "Shuffle":
+        this.state.deck = shuffle(this.state.deck);
+        audio.playShuffle();
+        break;
+      case "SeeTheFuture": {
+        const peek = this.state.deck.slice(-3).reverse();
+        this.state.pendingAction = {
+          type: "SeeTheFuture",
+          cards: peek,
+          playerId,
+        };
+        break;
+      }
+      case "AlterTheFuture": {
+        const peek = this.state.deck.slice(-3).reverse();
+        this.state.pendingAction = {
+          type: "AlterTheFuture",
+          cards: peek,
+          playerId,
+        };
+        break;
+      }
+      case "Favor":
+        if (targetId) this.stealRandomCard(playerId, targetId);
+        break;
+      case "Reverse":
+        this.state.playDirection *= -1;
+        this.endCurrentTurn();
+        break;
+      case "TargetedAttack":
+        if (targetId) {
+          this.state.currentTurnRemaining = 0;
+          const targetIdx = this.state.players.findIndex(
+            (p) => p.id === targetId,
+          );
+          if (targetIdx !== -1) {
+            this.state.currentPlayerIndex = targetIdx;
+            this.state.currentTurnRemaining = 2;
+            this.checkWinCondition();
+            if (this.state.status === "playing" && this.currentPlayer.isBot) {
+              this.triggerBotTurn();
+            }
+          }
+        }
+        break;
+      case "PersonalAttack":
+        this.state.currentTurnRemaining += 3;
+        break;
+      case "SuperSkip":
+        this.state.currentTurnRemaining = 0;
+        this.moveToNextPlayer();
+        break;
+      case "DrawFromTheBottom": {
+        const bottomCard = this.state.deck.shift();
+        if (bottomCard) {
+          this.logAction(
+            `${this.currentPlayer.name} menarik kartu dari bawah.`,
+          );
+          if (bottomCard.type === "ExplodingKitten") {
+            this.handleExplosion(this.currentPlayer, bottomCard);
+          } else {
+            this.currentPlayer.hand.push(bottomCard);
+            this.endCurrentTurn();
+          }
+        }
+        break;
+      }
+      case "SwapTopAndBottom": {
+        if (this.state.deck.length > 1) {
+          const top = this.state.deck.pop()!;
+          const bottom = this.state.deck.shift()!;
+          this.state.deck.push(bottom); // old bottom becomes top
+          this.state.deck.unshift(top); // old top becomes bottom
+        }
+        break;
+      }
+      case "CatomicBomb": {
+        const kittens = this.state.deck.filter(
+          (c) => c.type === "ExplodingKitten",
+        );
+        const rest = shuffle(
+          this.state.deck.filter((c) => c.type !== "ExplodingKitten"),
+        );
+        this.state.deck = [...rest, ...kittens]; // kittens at the top
+        this.endCurrentTurn(); // Ends turn without drawing
+        break;
+      }
+      case "GarbageCollection": {
+        const playersWithCards = this.state.players.filter(
+          (p) => p.isAlive && p.hand.length > 0,
+        );
+
+        if (playersWithCards.length > 0) {
+          this.state.pendingAction = {
+            type: "GarbageCollection",
+            pendingPlayerIds: playersWithCards.map((p) => p.id),
+            submittedCards: [],
+          };
+
+          // Biarkan bot otomatis memilih kartu
+          setTimeout(() => {
+            if (this.state.pendingAction?.type !== "GarbageCollection") return;
+
+            playersWithCards.forEach((p) => {
+              if (p.isBot) {
+                const randCard =
+                  p.hand[Math.floor(Math.random() * p.hand.length)];
+                this.resolvePendingAction({
+                  playerId: p.id,
+                  garbageCardId: randCard.id,
+                });
+              }
+            });
+          }, 1500);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+
+    if (this.state.status === "playing" && this.currentPlayer.isBot) {
+      this.triggerBotTurn();
     }
   }
 
-  resolvePendingAction() {
+  resolvePendingAction(actionData?: {
+    playerId?: string;
+    reorderedCards?: Card[];
+    garbageCardId?: string;
+  }) {
     if (!this.state.pendingAction) return;
+
+    const pid = actionData?.playerId || this.localPlayer.id;
 
     if (this.state.gameMode === "online") {
       this.socket?.send(
         JSON.stringify({
           type: "RESOLVE_PENDING",
-          playerId: this.localPlayerId,
+          playerId: pid,
+          actionData,
         }),
       );
       return;
     }
 
+    if (this.state.pendingAction.type === "GarbageCollection") {
+      if (!actionData?.garbageCardId) return;
+
+      const pIdx = this.state.players.findIndex((p) => p.id === pid);
+      if (pIdx === -1) return;
+      const player = this.state.players[pIdx];
+
+      const cIdx = player.hand.findIndex(
+        (c) => c.id === actionData.garbageCardId,
+      );
+      if (cIdx !== -1) {
+        const [card] = player.hand.splice(cIdx, 1);
+        this.state.pendingAction.submittedCards.push(card);
+      }
+
+      this.state.pendingAction.pendingPlayerIds =
+        this.state.pendingAction.pendingPlayerIds.filter((id) => id !== pid);
+
+      if (this.state.pendingAction.pendingPlayerIds.length === 0) {
+        this.state.deck.push(...this.state.pendingAction.submittedCards);
+        this.state.deck = shuffle(this.state.deck);
+        this.state.pendingAction = null;
+        this.logAction(
+          `Semua pemain telah mengembalikan 1 kartu ke dek. Dek diacak.`,
+        );
+        if (this.state.status === "playing" && this.currentPlayer.isBot) {
+          this.triggerBotTurn();
+        }
+      }
+      return;
+    }
+
+    const action = this.state.pendingAction;
     this.state.pendingAction = null;
+
+    if (action.type === "AlterTheFuture") {
+      if (actionData && Array.isArray(actionData.reorderedCards)) {
+        const count = action.cards.length;
+        for (let i = 0; i < count; i++) {
+          this.state.deck.pop();
+        }
+        const newArrangement: Card[] = actionData.reorderedCards;
+        for (let i = newArrangement.length - 1; i >= 0; i--) {
+          this.state.deck.push(newArrangement[i]);
+        }
+      }
+    }
   }
 
   resolveDefuse(index: number) {
@@ -415,7 +718,7 @@ export class GameStore {
       const randomIndex = Math.floor(Math.random() * target.hand.length);
       const [stolenCard] = target.hand.splice(randomIndex, 1);
       player.hand.push(stolenCard);
-      this.logAction(`${player.name} mencuri kartu dari ${target.name}!`);
+      this.logAction(`${player.name} mencuri kartu ${stolenCard.name} dari ${target.name}!`);
     }
   }
 
@@ -481,6 +784,47 @@ export class GameStore {
     }
   }
 
+  forceSkipTurn() {
+    this.logAction(`Developer Mode: Turn dipaksa lewati.`);
+    if (this.state.gameMode === "online") {
+      this.socket?.send(JSON.stringify({ type: "FORCE_SKIP_TURN" }));
+    } else {
+      this.state.pendingAction = null;
+      this.state.interruptionPending = null;
+      if (this.offlineInterruptionTimer)
+        clearTimeout(this.offlineInterruptionTimer);
+      this.state.currentTurnRemaining = 0;
+      this.moveToNextPlayer();
+    }
+  }
+
+  reorderHand(cardIds: string[]) {
+    if (this.state.gameMode === "online") {
+      this.socket?.send(
+        JSON.stringify({
+          type: "REORDER_HAND",
+          playerId: this.localPlayer.id,
+          actionData: { newOrder: cardIds },
+        }),
+      );
+    } else {
+      const p = this.state.players.find((p) => p.id === this.localPlayer.id);
+      if (p) {
+        const newHand = [];
+        for (const id of cardIds) {
+          const card = p.hand.find((c) => c.id === id);
+          if (card) newHand.push(card);
+        }
+        for (const card of p.hand) {
+          if (!newHand.find((c) => c.id === card.id)) {
+            newHand.push(card);
+          }
+        }
+        p.hand = newHand;
+      }
+    }
+  }
+
   private moveToNextPlayer(turns: number = 1) {
     // Lanjut ke pemain berikutnya (yang belum mati)
     // Jika karena alasan HMR state sebelumnya error (NaN), reset ke 0
@@ -524,16 +868,57 @@ export class GameStore {
   // ============================
 
   private triggerBotTurn() {
+    console.log(
+      `[triggerBotTurn] Called. status=${this.state.status}, currentPlayer=${this.currentPlayer?.name}, isAlive=${this.currentPlayer?.isAlive}, isBot=${this.currentPlayer?.isBot}`,
+    );
+
     // Delay sedikit agar terasa natural
     setTimeout(() => {
+      console.log(
+        `[triggerBotTurn:setTimeout] status=${this.state.status}, isAlive=${this.currentPlayer?.isAlive}, isBot=${this.currentPlayer?.isBot}`,
+      );
+
       if (this.state.status !== "playing") return;
-      if (!this.currentPlayer.isAlive || !this.currentPlayer.isBot) return;
+      if (!this.currentPlayer?.isAlive || !this.currentPlayer?.isBot) return;
+
+      console.log(
+        `[triggerBotTurn:setTimeout] gameMode=${this.state.gameMode}, hostId=${this.state.players[0]?.id}, localId=${this.localPlayerId}`,
+      );
 
       // Di mode online, hanya pemain pertama (host) yang menjalankan AI agar tidak bertabrakan
       if (
         this.state.gameMode === "online" &&
-        this.state.players[0].id !== this.localPlayerId
+        this.state.players[0]?.id !== this.localPlayerId
       ) {
+        return;
+      }
+
+      console.log(
+        `[triggerBotTurn:setTimeout] Host matched! Executing bot logic.`,
+      );
+
+      // Selesaikan aksi pending (seperti SeeTheFuture) SEBELUM melakukan hal lain
+      if (
+        this.state.pendingAction &&
+        "playerId" in this.state.pendingAction &&
+        this.state.pendingAction.playerId === this.currentPlayer.id
+      ) {
+        try {
+          if (this.state.pendingAction.type === "AlterTheFuture") {
+            const shuffled = shuffle(this.state.pendingAction.cards);
+            this.resolvePendingAction({ reorderedCards: shuffled });
+          } else {
+            this.resolvePendingAction();
+          }
+        } catch (e) {
+          console.error("Bot failed to resolve pending action:", e);
+          this.state.pendingAction = null;
+        }
+
+        // Panggil AI lagi jika belum selesai gilirannya
+        if (this.state.currentTurnRemaining > 0) {
+          setTimeout(() => this.triggerBotTurn(), 1000);
+        }
         return;
       }
 
@@ -553,6 +938,9 @@ export class GameStore {
             "Shuffle",
             "Favor",
             "SeeTheFuture",
+            "AlterTheFuture",
+            "CatomicBomb",
+            "GarbageCollection",
             "SwapTopAndBottom",
             "DrawFromTheBottom",
           ].includes(c.type),
@@ -586,18 +974,7 @@ export class GameStore {
 
           this.playCards(this.currentPlayer.id, [cardToPlay.id], targetId);
 
-          // Jika kartu tidak mengakhiri giliran, panggil AI lagi
-          const endsTurnCards = [
-            "Attack",
-            "TargetedAttack",
-            "Skip",
-            "SuperSkip",
-            "Reverse",
-            "DrawFromTheBottom",
-          ];
-          if (!endsTurnCards.includes(cardToPlay.type)) {
-            this.triggerBotTurn();
-          }
+          // Pengecekan AI selanjutnya diserahkan ke sistem saat SYNC atau resolveInterruption
           return;
         }
 
@@ -631,7 +1008,7 @@ export class GameStore {
 
       // Jika tidak main kartu (atau gagal main), akhiri dengan mengambil kartu
       this.drawCard(this.currentPlayer.id);
-    }, 1500); // 1.5 detik
+    }, 2500); // 2.5 detik
   }
 }
 

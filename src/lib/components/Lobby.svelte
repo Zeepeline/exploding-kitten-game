@@ -11,6 +11,13 @@
   let hasJoinedOnline = $derived(isOnline && gameStore.state.players.some((p: Player) => p.id === gameStore.localPlayerId));
   let canAddHuman = $derived(gameStore.state.players.length < 5 && (!isSolo || humanCount === 0) && !hasJoinedOnline);
 
+  $effect(() => {
+    if (isSolo && gameStore.state.players.length === 0) {
+      gameStore.addPlayer("Kamu", false);
+      gameStore.addPlayer("Bot 1", true);
+    }
+  });
+
   function handleAddPlayer() {
     if (newPlayerName.trim()) {
       gameStore.addPlayer(newPlayerName.trim(), false);

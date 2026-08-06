@@ -1,9 +1,12 @@
 import type * as Party from "partykit/server";
-import type { Card, GameState } from "../lib/types/game";
+import type { Card, GameState, Player } from "../lib/types/game";
 import { generateStandardDeck, shuffle } from "../lib/utils/deck";
 
 export default class Server implements Party.Server {
-  state: GameState;
+  private state: GameState;
+  
+  // Timer for Interruption window
+  private interruptionTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(readonly room: Party.Room) {
     this.state = {
@@ -19,6 +22,7 @@ export default class Server implements Party.Server {
       actionLog: null,
       actionHistory: [],
       playDirection: 1,
+      interruptionPending: null,
     };
   }
 
@@ -58,18 +62,86 @@ export default class Server implements Party.Server {
         break;
 
       case "PLAY_CARDS":
-        if (
-          this.state.players[this.state.currentPlayerIndex].id === data.playerId
-        ) {
-          this.playCards(data.playerId, data.cardIds, data.targetId);
-        }
+        // PLAY_CARDS is no longer restricted to currentPlayer because NOPE can be played by anyone
+        this.playCards(data.playerId, data.cardIds, data.targetId);
         break;
 
       case "RESOLVE_PENDING":
-        if (
-          this.state.players[this.state.currentPlayerIndex].id === data.playerId
-        ) {
+        if (this.state.status === "playing" && this.state.pendingAction) {
+          const action = this.state.pendingAction;
+          const pid = data.playerId;
+
+          if (action.type === "GarbageCollection") {
+            if (!data.actionData?.garbageCardId) break;
+            
+            const pIdx = this.state.players.findIndex(p => p.id === pid);
+            if (pIdx === -1) break;
+            const player = this.state.players[pIdx];
+            
+            const cIdx = player.hand.findIndex(c => c.id === data.actionData.garbageCardId);
+            if (cIdx !== -1) {
+               const [card] = player.hand.splice(cIdx, 1);
+               action.submittedCards.push(card);
+            }
+            
+            action.pendingPlayerIds = action.pendingPlayerIds.filter(id => id !== pid);
+            
+            if (action.pendingPlayerIds.length === 0) {
+               this.state.deck.push(...action.submittedCards);
+               this.state.deck = shuffle(this.state.deck);
+               this.state.pendingAction = null;
+            }
+            break;
+          }
+
+          // Other actions require it to be the current player
+          if (this.state.players[this.state.currentPlayerIndex].id !== pid) break;
+
           this.state.pendingAction = null;
+          
+          if (action.type === "AlterTheFuture") {
+            if (data.actionData && Array.isArray(data.actionData.reorderedCards)) {
+              const count = action.cards.length;
+              for (let i = 0; i < count; i++) {
+                this.state.deck.pop();
+              }
+              const newArrangement: Card[] = data.actionData.reorderedCards;
+              for (let i = newArrangement.length - 1; i >= 0; i--) {
+                this.state.deck.push(newArrangement[i]);
+              }
+            }
+          }
+        }
+        break;
+
+        case "FORCE_SKIP_TURN":
+        if (this.state.status === "playing") {
+          this.state.pendingAction = null;
+          this.state.interruptionPending = null;
+          if (this.interruptionTimer) clearTimeout(this.interruptionTimer);
+          
+          this.state.currentTurnRemaining = 0;
+          this.moveToNextPlayer(1);
+        }
+        break;
+
+      case "REORDER_HAND":
+        if (data.actionData?.newOrder && Array.isArray(data.actionData.newOrder)) {
+          const p = this.state.players.find(p => p.id === data.playerId);
+          if (p) {
+            const newHand = [];
+            for (const id of data.actionData.newOrder) {
+              const card = p.hand.find(c => c.id === id);
+              if (card) newHand.push(card);
+            }
+            // Include any cards that might have been missed
+            for (const card of p.hand) {
+              if (!newHand.find(c => c.id === card.id)) {
+                newHand.push(card);
+              }
+            }
+            p.hand = newHand;
+          }
         }
         break;
     }
@@ -121,10 +193,13 @@ export default class Server implements Party.Server {
   }
 
   private drawCard(playerId: string) {
-    const player = this.state.players.find((p) => p.id === playerId);
-    if (!player) return;
+    if (this.state.players[this.state.currentPlayerIndex].id !== playerId)
+      return;
+      
+    // TIDAK BISA DRAW JIKA ADA INTERUPSI PENDING (misal habis main Skip)
+    if (this.state.interruptionPending) return;
 
-    // Simplification for MVP: We just pop the top card
+    const player = this.state.players[this.state.currentPlayerIndex];
     const drawnCard = this.state.deck.pop();
     if (!drawnCard) return;
 
@@ -157,45 +232,189 @@ export default class Server implements Party.Server {
       .filter((c): c is Card => c !== undefined);
 
     if (cardsToPlay.length !== cardIds.length) return;
-
-    for (const card of cardsToPlay) {
-      const idx = player.hand.findIndex((c) => c.id === card.id);
-      player.hand.splice(idx, 1);
-      this.state.discardPile.push(card);
+    
+    const isPair = cardsToPlay.length === 2 && cardsToPlay[0].type === cardsToPlay[1].type;
+    const isSingle = cardsToPlay.length === 1;
+    
+    if (!isPair && !isSingle) return;
+    
+    const card = cardsToPlay[0];
+    
+    if (card.type === "Nope") {
+      // You can only play Nope if there is a pending interruption
+      if (!this.state.interruptionPending) return;
+      
+      // Remove Nope from hand and put in discard pile
+      this.removeCardsFromHandAndDiscard(player, cardsToPlay);
+      
+      // Update Nope status
+      this.state.interruptionPending.nopeCount++;
+      this.state.interruptionPending.timeoutAt = Date.now() + 5000;
+      
+      // Reset timer
+      if (this.interruptionTimer) clearTimeout(this.interruptionTimer);
+      this.interruptionTimer = setTimeout(() => this.resolveInterruption(), 5000);
+      return;
     }
 
-    this.state.pendingAction = null;
+    // For any other card, if it's not the player's turn, they can't play it
+    if (this.state.players[this.state.currentPlayerIndex].id !== playerId) return;
+    
+    if (this.state.pendingAction) return; // Cannot play normal cards if there's a pending action (like See The Future)
 
-    if (cardsToPlay.length === 1) {
-      const card = cardsToPlay[0];
-      switch (card.type) {
-        case "Attack":
-          this.moveToNextPlayer(2);
-          break;
-        case "Skip":
-          this.endCurrentTurn();
-          break;
-        case "Shuffle":
-          this.state.deck = shuffle(this.state.deck);
-          break;
-        case "SeeTheFuture": {
-          const peek = this.state.deck.slice(-3).reverse();
-          this.state.pendingAction = {
-            type: "SeeTheFuture",
-            cards: peek,
-            playerId,
-          };
-          break;
-        }
-        case "Favor":
-          if (targetId) this.stealRandomCard(playerId, targetId);
-          break;
-      }
-    } else if (
-      cardsToPlay.length === 2 &&
-      cardsToPlay[0].type === cardsToPlay[1].type
-    ) {
+    // Defuse is not played via PLAY_CARDS usually, but just in case
+    if (card.type === "Defuse" || card.type === "ExplodingKitten") return;
+
+    this.removeCardsFromHandAndDiscard(player, cardsToPlay);
+    
+    // Actions that can be Noped
+    this.state.interruptionPending = {
+      cardIds,
+      playerId,
+      targetId,
+      nopeCount: 0,
+      timeoutAt: Date.now() + 5000
+    };
+    
+    if (this.interruptionTimer) clearTimeout(this.interruptionTimer);
+    this.interruptionTimer = setTimeout(() => this.resolveInterruption(), 5000);
+  }
+  
+  private resolveInterruption() {
+    if (!this.state.interruptionPending) return;
+    
+    const { cardIds, playerId, targetId, nopeCount } = this.state.interruptionPending;
+    this.state.interruptionPending = null;
+    
+    // If Nope count is odd (1, 3, 5), the action is noped and does nothing.
+    if (nopeCount % 2 !== 0) {
+      this.room.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
+      return;
+    }
+    
+    // Execute action
+    const player = this.state.players.find(p => p.id === playerId);
+    if (!player) return;
+    
+    const isPair = cardIds.length === 2;
+    
+    if (isPair) {
       if (targetId) this.stealRandomCard(playerId, targetId);
+    } else {
+       // Since the card was already removed, we can't look it up by ID easily in hand.
+       // But we know its type from the discard pile.
+       // Let's get the last card played from discard pile (or assume based on what was played)
+       // Actually, we can just look at discard pile to find the card
+       const card = this.state.discardPile.find(c => c.id === cardIds[0]);
+       if (!card) return;
+       
+       switch (card.type) {
+         case "Attack":
+           this.moveToNextPlayer(2);
+           break;
+         case "Skip":
+           this.endCurrentTurn();
+           break;
+         case "Shuffle":
+           this.state.deck = shuffle(this.state.deck);
+           break;
+         case "SeeTheFuture": {
+           const peek = this.state.deck.slice(-3).reverse();
+           this.state.pendingAction = {
+             type: "SeeTheFuture",
+             cards: peek,
+             playerId,
+           };
+           break;
+         }
+         case "AlterTheFuture": {
+           const peek = this.state.deck.slice(-3).reverse();
+           this.state.pendingAction = {
+             type: "AlterTheFuture",
+             cards: peek,
+             playerId,
+           };
+           break;
+         }
+         case "Favor":
+           if (targetId) this.stealRandomCard(playerId, targetId);
+           break;
+         case "Reverse":
+           break;
+         case "TargetedAttack":
+           if (targetId) {
+             this.state.currentTurnRemaining = 0;
+             const targetIdx = this.state.players.findIndex((p) => p.id === targetId);
+             if (targetIdx !== -1) {
+               this.state.currentPlayerIndex = targetIdx;
+               this.state.currentTurnRemaining = 2;
+               this.checkWinCondition();
+             }
+           }
+           break;
+         case "PersonalAttack":
+           this.state.currentTurnRemaining += 3;
+           break;
+         case "SuperSkip":
+           this.state.currentTurnRemaining = 0;
+           this.moveToNextPlayer(1);
+           break;
+         case "DrawFromTheBottom": {
+           const bottomCard = this.state.deck.shift();
+           if (bottomCard) {
+             if (bottomCard.type === "ExplodingKitten") {
+                // To MVP: we just push it back and do drawCard so explosion happens
+                this.state.deck.unshift(bottomCard);
+                this.drawCard(playerId);
+             } else {
+                player.hand.push(bottomCard);
+                this.endCurrentTurn();
+             }
+           }
+           break;
+         }
+         case "SwapTopAndBottom": {
+           if (this.state.deck.length > 1) {
+             const top = this.state.deck.pop()!;
+             const bottom = this.state.deck.shift()!;
+             this.state.deck.push(bottom);
+             this.state.deck.unshift(top);
+           }
+           break;
+         }
+         case "CatomicBomb": {
+           const kittens = this.state.deck.filter(c => c.type === "ExplodingKitten");
+           const rest = shuffle(this.state.deck.filter(c => c.type !== "ExplodingKitten"));
+           this.state.deck = [...rest, ...kittens];
+           this.endCurrentTurn();
+           break;
+         }
+         case "GarbageCollection": {
+           const playersWithCards = this.state.players
+             .filter(p => p.isAlive && p.hand.length > 0)
+             .map(p => p.id);
+           if (playersWithCards.length > 0) {
+             this.state.pendingAction = {
+               type: "GarbageCollection",
+               pendingPlayerIds: playersWithCards,
+               submittedCards: []
+             };
+           }
+           break;
+         }
+       }
+    }
+    
+    this.room.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
+  }
+  
+  private removeCardsFromHandAndDiscard(player: Player, cardsToPlay: Card[]) {
+    for (const card of cardsToPlay) {
+      const idx = player.hand.findIndex((c: Card) => c.id === card.id);
+      if (idx !== -1) {
+         player.hand.splice(idx, 1);
+         this.state.discardPile.push(card);
+      }
     }
   }
 
@@ -216,6 +435,14 @@ export default class Server implements Party.Server {
     this.checkWinCondition();
   }
 
+  private logAction(message: string) {
+    const timestamp = Date.now();
+    const id = this.state.actionHistory.length + 1;
+    const log = { message, timestamp, id };
+    this.state.actionLog = log;
+    this.state.actionHistory.push(log);
+  }
+
   private stealRandomCard(stealerId: string, targetId: string) {
     const target = this.state.players.find((p) => p.id === targetId);
     const stealer = this.state.players.find((p) => p.id === stealerId);
@@ -223,6 +450,7 @@ export default class Server implements Party.Server {
       const randIdx = Math.floor(Math.random() * target.hand.length);
       const stolen = target.hand.splice(randIdx, 1)[0];
       stealer.hand.push(stolen);
+      this.logAction(`${stealer.name} mencuri kartu ${stolen.name} dari ${target.name}!`);
     }
   }
 
