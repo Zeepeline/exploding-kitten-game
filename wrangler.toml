@@ -2,17 +2,12 @@ name = "exploding-kittens-party"
 main = "src/server/party.ts"
 compatibility_date = "2024-05-12"
 
-# Map to user's custom domain
-routes = [
-  { pattern = "game.irmintul.online", custom_domain = true }
-]
-
 # Partyserver uses Durable Objects
 [[durable_objects.bindings]]
 name = "GameServer"
 class_name = "GameServer"
 
-# Cloudflare Free Tier SQLite requirement
+# Standard Durable Objects (required by partyserver)
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["GameServer"]
+new_classes = ["GameServer"]
