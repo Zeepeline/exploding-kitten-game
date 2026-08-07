@@ -104,6 +104,7 @@ export class GameStore {
 
       this.socket = new PartySocket({
         host: "exploding-kittens-party.irmintul.workers.dev", // Deployed Cloudflare Worker
+        party: "game-server", // Maps to env.GameServer
         room: this.roomId,
       });
 
