@@ -1,6 +1,7 @@
 <script lang="ts">
   import { gameStore } from '$lib/stores/game.svelte';
   import type { Player } from '$lib/types/game';
+  import { getCardImage } from '$lib/utils/card';
 
   // Avatar images for bots and player
   const botAvatars = [

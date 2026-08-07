@@ -33,6 +33,9 @@ export default class Server implements Party.Server {
 
   onMessage(message: string) {
     const data = JSON.parse(message);
+    
+    // Clear last drawn card so animation doesn't replay on unrelated syncs
+    this.state.lastDrawnCard = null;
 
     switch (data.type) {
       case "ADD_PLAYER":
@@ -218,6 +221,8 @@ export default class Server implements Party.Server {
     player.isBlind = false;
     const drawnCard = this.state.deck.pop();
     if (!drawnCard) return;
+
+    this.state.lastDrawnCard = drawnCard;
 
     if (drawnCard.type === "ImplodingKitten") {
       if (drawnCard.isFaceUp) {

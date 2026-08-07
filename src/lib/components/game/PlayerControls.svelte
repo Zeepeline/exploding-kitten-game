@@ -1,6 +1,6 @@
 <script lang="ts">
   import { gameStore } from '$lib/stores/game.svelte';
-  import type { Player, Card } from '$lib/types/game';
+  import type { Card, Player } from '$lib/types/game';
 
   let { 
     selectedCards = $bindable([]),
@@ -25,7 +25,7 @@
 
     <div class="flex flex-col sm:flex-row gap-3 items-center w-full md:w-auto justify-center">
       {#if selectedCards.length > 0 && !gameStore.localPlayer.isBot}
-        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col md:flex-row items-center gap-3 bg-brand-light/95 p-4 rounded-3xl border-4 border-brand-dark shadow-[6px_6px_0px_var(--color-brand-dark)] backdrop-blur-sm pointer-events-auto w-[90%] max-w-2xl animate-in slide-in-from-bottom-10 fade-in duration-200">
+        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-100 flex flex-col md:flex-row items-center gap-3 bg-brand-light/95 p-4 rounded-3xl border-4 border-brand-dark shadow-[6px_6px_0px_var(--color-brand-dark)] backdrop-blur-sm pointer-events-auto w-[90%] max-w-2xl animate-in slide-in-from-bottom-10 fade-in duration-200">
           
           {#if needsTarget}
             <div class="flex items-center gap-3 bg-white p-2 px-4 rounded-xl border-[3px] border-brand-dark w-full md:w-auto overflow-x-auto">

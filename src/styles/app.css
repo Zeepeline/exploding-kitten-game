@@ -1,8 +1,19 @@
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'NotoSans';
+  src: url('../lib/assets/font/NotoSans-Bold.ttf') format('truetype');
+  font-weight: bold;
+}
+
+@font-face {
+  font-family: 'NotoSans';
+  src: url('../lib/assets/font/NotoSans-Regular.ttf') format('truetype');
+  font-weight: normal;
+}
+
 @theme {
-  --font-sans: "Outfit", sans-serif;
+  --font-sans: "NotoSans", sans-serif;
 
   --color-brand-red: #d13030;
   --color-brand-offwhite: #f4ece4;

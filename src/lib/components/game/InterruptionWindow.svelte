@@ -44,7 +44,7 @@
 </script>
 
 {#if gameStore.state.interruptionPending}
-  <div class="absolute top-4 right-4 md:top-6 md:right-6 w-[85%] max-w-[220px] md:w-56 z-[100] pointer-events-none flex flex-col justify-start">
+  <div class="absolute top-4 right-4 md:top-6 md:right-6 w-[85%] max-w-55 md:w-56 z-100 pointer-events-none flex flex-col justify-start">
     <div class="bg-brand-offwhite w-full rounded-xl border-[3px] border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] p-2 md:p-3 text-center transform transition-all duration-300 relative overflow-hidden pointer-events-auto">
       
       <!-- Progress Bar Background -->
