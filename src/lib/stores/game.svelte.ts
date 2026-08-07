@@ -103,7 +103,7 @@ export class GameStore {
       }
 
       this.socket = new PartySocket({
-        host: "127.0.0.1:1999", // PartyKit Dev Server
+        host: "exploding-kittens-party.irmintul.workers.dev", // Deployed Cloudflare Worker
         room: this.roomId,
       });
 
@@ -350,7 +350,9 @@ export class GameStore {
         if (this.state.status === "playing") this.endCurrentTurn();
       } else {
         if (player.isBot) {
-          const randomPos = Math.floor(Math.random() * (this.state.deck.length + 1));
+          const randomPos = Math.floor(
+            Math.random() * (this.state.deck.length + 1),
+          );
           this.state.deck.splice(randomPos, 0, { ...card, isFaceUp: true });
           this.endCurrentTurn();
         } else {
@@ -362,7 +364,9 @@ export class GameStore {
         }
       }
     } else if (card.type === "ExplodingKitten") {
-      const hasStreakingKitten = player.hand.some(c => c.type === "StreakingKitten");
+      const hasStreakingKitten = player.hand.some(
+        (c) => c.type === "StreakingKitten",
+      );
       if (hasStreakingKitten) {
         player.hand.push(card);
         this.endCurrentTurn();
@@ -472,7 +476,8 @@ export class GameStore {
           setTimeout(
             () => {
               if (
-                this.state.interruptionPending?.timeoutAt === pending.timeoutAt &&
+                this.state.interruptionPending?.timeoutAt ===
+                  pending.timeoutAt &&
                 this.state.interruptionPending.nopeCount === pending.nopeCount
               ) {
                 this.playCards(bot.id, [nopeCard.id]);
@@ -496,12 +501,16 @@ export class GameStore {
   }
 
   private checkExplodingKittens(player: Player) {
-    const hasStreakingKitten = player.hand.some(c => c.type === "StreakingKitten");
-    const explodingKittens = player.hand.filter(c => c.type === "ExplodingKitten");
-    
+    const hasStreakingKitten = player.hand.some(
+      (c) => c.type === "StreakingKitten",
+    );
+    const explodingKittens = player.hand.filter(
+      (c) => c.type === "ExplodingKitten",
+    );
+
     if (explodingKittens.length > 0 && !hasStreakingKitten) {
       for (const kitten of explodingKittens) {
-        const kIdx = player.hand.findIndex(c => c.id === kitten.id);
+        const kIdx = player.hand.findIndex((c) => c.id === kitten.id);
         player.hand.splice(kIdx, 1);
         this.handleExplosion(player, kitten);
       }
@@ -614,7 +623,9 @@ export class GameStore {
           if (bottomCard.type === "ImplodingKitten") {
             if (bottomCard.isFaceUp) {
               audio.playExplosion();
-              this.logAction(`${this.currentPlayer.name} meledak (Imploding Kitten)!`);
+              this.logAction(
+                `${this.currentPlayer.name} meledak (Imploding Kitten)!`,
+              );
               this.currentPlayer.isAlive = false;
               this.state.deadPlayerIds = this.state.deadPlayerIds || [];
               this.state.deadPlayerIds.push(this.currentPlayer.id);
@@ -625,8 +636,13 @@ export class GameStore {
               if (this.state.status === "playing") this.endCurrentTurn();
             } else {
               if (this.currentPlayer.isBot) {
-                const randomPos = Math.floor(Math.random() * (this.state.deck.length + 1));
-                this.state.deck.splice(randomPos, 0, { ...bottomCard, isFaceUp: true });
+                const randomPos = Math.floor(
+                  Math.random() * (this.state.deck.length + 1),
+                );
+                this.state.deck.splice(randomPos, 0, {
+                  ...bottomCard,
+                  isFaceUp: true,
+                });
                 this.endCurrentTurn();
               } else {
                 this.state.pendingAction = {
@@ -637,7 +653,9 @@ export class GameStore {
               }
             }
           } else if (bottomCard.type === "ExplodingKitten") {
-            const hasStreakingKitten = this.currentPlayer.hand.some(c => c.type === "StreakingKitten");
+            const hasStreakingKitten = this.currentPlayer.hand.some(
+              (c) => c.type === "StreakingKitten",
+            );
             if (hasStreakingKitten) {
               this.currentPlayer.hand.push(bottomCard);
               this.endCurrentTurn();
@@ -662,23 +680,28 @@ export class GameStore {
       }
       case "CurseOfTheCatButt":
         if (targetId) {
-          const target = this.state.players.find(p => p.id === targetId);
+          const target = this.state.players.find((p) => p.id === targetId);
           if (target) {
             target.isBlind = true;
             target.hand = shuffle(target.hand);
-            this.logAction(`${player.name} menggunakan Curse of the Cat Butt pada ${target.name}!`);
+            this.logAction(
+              `${player.name} menggunakan Curse of the Cat Butt pada ${target.name}!`,
+            );
           }
         }
         break;
       case "Mark":
         if (targetId) {
-          const target = this.state.players.find(p => p.id === targetId);
+          const target = this.state.players.find((p) => p.id === targetId);
           if (target && target.hand.length > 0) {
-            const unMarkedCards = target.hand.filter(c => !c.isMarked);
+            const unMarkedCards = target.hand.filter((c) => !c.isMarked);
             if (unMarkedCards.length > 0) {
-              const randomCard = unMarkedCards[Math.floor(Math.random() * unMarkedCards.length)];
+              const randomCard =
+                unMarkedCards[Math.floor(Math.random() * unMarkedCards.length)];
               randomCard.isMarked = true;
-              this.logAction(`${player.name} menandai 1 kartu milik ${target.name}!`);
+              this.logAction(
+                `${player.name} menandai 1 kartu milik ${target.name}!`,
+              );
             }
           }
         }
@@ -804,14 +827,22 @@ export class GameStore {
   }
 
   resolveDefuse(index: number) {
-    if (this.state.pendingAction?.type !== "Defuse" && this.state.pendingAction?.type !== "PlaceImplodingKitten") return;
-    
+    if (
+      this.state.pendingAction?.type !== "Defuse" &&
+      this.state.pendingAction?.type !== "PlaceImplodingKitten"
+    )
+      return;
+
     if (this.state.gameMode === "online") {
       this.resolvePendingAction({ index });
       return;
     }
 
-    const { kitten } = this.state.pendingAction as { type: string, playerId: string, kitten: Card };
+    const { kitten } = this.state.pendingAction as {
+      type: string;
+      playerId: string;
+      kitten: Card;
+    };
     let kittenToInsert = kitten;
     if (this.state.pendingAction.type === "PlaceImplodingKitten") {
       kittenToInsert = { ...kitten, isFaceUp: true };
@@ -830,7 +861,9 @@ export class GameStore {
       const randomIndex = Math.floor(Math.random() * target.hand.length);
       const [stolenCard] = target.hand.splice(randomIndex, 1);
       player.hand.push(stolenCard);
-      this.logAction(`${player.name} mencuri kartu ${stolenCard.name} dari ${target.name}!`);
+      this.logAction(
+        `${player.name} mencuri kartu ${stolenCard.name} dari ${target.name}!`,
+      );
       this.checkExplodingKittens(player);
     }
   }

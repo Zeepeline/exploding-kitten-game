@@ -1,14 +1,19 @@
-import type * as Party from "partykit/server";
+import { Server, routePartykitRequest, type Connection } from "partyserver";
 import type { Card, GameState, Player } from "../lib/types/game";
 import { generateStandardDeck, shuffle } from "../lib/utils/deck";
 
-export default class Server implements Party.Server {
+interface Env {
+  GameServer: DurableObjectNamespace<GameServer>;
+}
+
+export class GameServer extends Server<Env> {
   private state: GameState;
   
   // Timer for Interruption window
   private interruptionTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(readonly room: Party.Room) {
+  constructor(state: any, env: Env) {
+    super(state, env);
     this.state = {
       deck: [],
       discardPile: [],
@@ -26,12 +31,12 @@ export default class Server implements Party.Server {
     };
   }
 
-  onConnect(conn: Party.Connection) {
+  onConnect(conn: Connection) {
     // A player connected
     conn.send(JSON.stringify({ type: "SYNC", state: this.state }));
   }
 
-  onMessage(message: string) {
+  onMessage(conn: Connection, message: string) {
     const data = JSON.parse(message);
     
     // Clear last drawn card so animation doesn't replay on unrelated syncs
@@ -160,7 +165,7 @@ export default class Server implements Party.Server {
     }
 
     // Broadcast the new state to everyone
-    this.room.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
+    this.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
   }
 
   // --- GAME LOGIC ---
@@ -343,7 +348,7 @@ export default class Server implements Party.Server {
     
     // If Nope count is odd (1, 3, 5), the action is noped and does nothing.
     if (nopeCount % 2 !== 0) {
-      this.room.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
+      this.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
       return;
     }
     
@@ -480,7 +485,7 @@ export default class Server implements Party.Server {
        }
     }
     
-    this.room.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
+    this.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
   }
   
   private removeCardsFromHandAndDiscard(player: Player, cardsToPlay: Card[]) {
@@ -579,3 +584,12 @@ export default class Server implements Party.Server {
     }
   }
 }
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    return (
+      (await routePartykitRequest(request, env)) ||
+      new Response("Not found", { status: 404 })
+    );
+  }
+};

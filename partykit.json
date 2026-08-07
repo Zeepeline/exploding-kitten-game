@@ -1,4 +1,0 @@
-{
-  "name": "exploding-kittens-party",
-  "main": "src/server/party.ts"
-}
