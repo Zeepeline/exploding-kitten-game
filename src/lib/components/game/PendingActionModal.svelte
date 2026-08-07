@@ -85,8 +85,10 @@
   {#if gameStore.state.pendingAction.type === 'GarbageCollection' || ('playerId' in gameStore.state.pendingAction && gameStore.state.pendingAction.playerId === gameStore.localPlayer.id)}
   <div class="fixed top-0 left-0 w-screen h-screen bg-black/80 flex items-center justify-center z-100">
     <div class="bg-brand-offwhite border-chunky-lg rounded-3xl p-6 md:p-10 text-center w-[95%] max-w-[150] shadow-[16px_16px_0px_rgba(0,0,0,0.6)] overflow-x-auto">
-      {#if gameStore.state.pendingAction.type === 'SeeTheFuture'}
-        <h2 class="text-3xl md:text-4xl font-extrabold text-accent-blue mb-2 uppercase -rotate-1 text-shadow-chunky">See The Future</h2>
+      {#if gameStore.state.pendingAction.type === 'SeeTheFuture' || gameStore.state.pendingAction.type === 'ShareTheFuture'}
+        <h2 class="text-3xl md:text-4xl font-extrabold text-accent-blue mb-2 uppercase -rotate-1 text-shadow-chunky">
+          {gameStore.state.pendingAction.type === 'ShareTheFuture' ? 'Share The Future' : 'See The Future'}
+        </h2>
         <p class="text-lg md:text-xl font-bold text-brand-dark mb-6">3 Kartu teratas di tumpukan:</p>
         <div class="flex justify-center gap-2 md:gap-4 mb-8">
           {#each gameStore.state.pendingAction.cards || [] as peekCard, i (peekCard.id)}
@@ -113,6 +115,38 @@
           {/each}
         </div>
         <button class="w-full p-4 md:p-5 text-xl md:text-2xl tracking-wide bg-accent-red text-white font-extrabold border-chunky rounded-xl cursor-pointer shadow-[4px_4px_0px_rgba(0,0,0,0.3)] hover:-translate-y-1 hover:shadow-[6px_6px_0px_rgba(0,0,0,0.4)] active:translate-y-1 active:shadow-none transition-all uppercase" onclick={submitAlterTheFuture}>Selesai</button>
+      {:else if gameStore.state.pendingAction.type === 'DigDeeper' && 'card' in gameStore.state.pendingAction}
+        <h2 class="text-3xl md:text-4xl font-extrabold text-accent-blue mb-2 uppercase -rotate-1 text-shadow-chunky">Dig Deeper</h2>
+        <p class="text-lg md:text-xl font-bold text-brand-dark mb-6">Kartu teratas saat ini adalah:</p>
+        <div class="flex justify-center mb-8">
+          <img src={getCardImage(gameStore.state.pendingAction.card.type)} class="w-40 md:w-56 rounded-xl border-[4px] border-brand-dark shadow-[6px_6px_0px_rgba(0,0,0,0.5)]" alt={gameStore.state.pendingAction.card.type} />
+        </div>
+        <div class="flex flex-col gap-4">
+          <button class="w-full p-4 bg-accent-green text-white font-extrabold text-xl border-chunky rounded-xl cursor-pointer shadow-[4px_4px_0px_var(--color-brand-dark)] hover:-translate-y-1 hover:shadow-[6px_6px_0px_var(--color-brand-dark)] transition-all uppercase" onclick={() => gameStore.resolvePendingAction({ keepCard: true })}>
+            Simpan Kartu Ini
+          </button>
+          <button class="w-full p-4 bg-accent-red text-white font-extrabold text-xl border-chunky rounded-xl cursor-pointer shadow-[4px_4px_0px_var(--color-brand-dark)] hover:-translate-y-1 hover:shadow-[6px_6px_0px_var(--color-brand-dark)] transition-all uppercase" onclick={() => gameStore.resolvePendingAction({ keepCard: false })}>
+            Kembalikan & Ambil Bawahnya
+          </button>
+        </div>
+      {:else if gameStore.state.pendingAction.type === 'Bury' && 'card' in gameStore.state.pendingAction}
+        <h2 class="text-3xl md:text-4xl font-extrabold text-brand-purple mb-2 uppercase -rotate-1 text-shadow-chunky">Bury</h2>
+        <p class="text-lg md:text-xl font-bold text-brand-dark mb-4">Anda mendapat kartu ini:</p>
+        <div class="flex justify-center mb-6">
+          <img src={getCardImage(gameStore.state.pendingAction.card.type)} class="w-32 md:w-48 rounded-xl border-[3px] border-brand-dark shadow-[4px_4px_0px_rgba(0,0,0,0.4)]" alt={gameStore.state.pendingAction.card.type} />
+        </div>
+        <p class="text-md md:text-lg font-bold text-brand-dark mb-4">Sisipkan kembali ke deck di posisi:</p>
+        <div class="flex flex-col gap-3 w-full">
+          <button class="w-full p-3 bg-accent-blue text-white font-extrabold text-lg border-chunky rounded-xl cursor-pointer shadow-[3px_3px_0px_var(--color-brand-dark)] hover:-translate-y-1 hover:shadow-[5px_5px_0px_var(--color-brand-dark)] transition-all uppercase" onclick={() => gameStore.resolvePendingAction({ index: gameStore.state.deck.length })}>
+            Paling Atas
+          </button>
+          <button class="w-full p-3 bg-accent-yellow text-brand-dark font-extrabold text-lg border-chunky rounded-xl cursor-pointer shadow-[3px_3px_0px_var(--color-brand-dark)] hover:-translate-y-1 hover:shadow-[5px_5px_0px_var(--color-brand-dark)] transition-all uppercase" onclick={() => gameStore.resolvePendingAction({ index: Math.floor(Math.random() * gameStore.state.deck.length) })}>
+            Acak di Tengah
+          </button>
+          <button class="w-full p-3 bg-accent-red text-white font-extrabold text-lg border-chunky rounded-xl cursor-pointer shadow-[3px_3px_0px_var(--color-brand-dark)] hover:-translate-y-1 hover:shadow-[5px_5px_0px_var(--color-brand-dark)] transition-all uppercase" onclick={() => gameStore.resolvePendingAction({ index: 0 })}>
+            Paling Bawah
+          </button>
+        </div>
       {:else if gameStore.state.pendingAction.type === 'GarbageCollection'}
         {#if gameStore.state.pendingAction.pendingPlayerIds.includes(gameStore.localPlayer.id)}
            <h2 class="text-3xl md:text-4xl font-extrabold text-accent-yellow mb-2 uppercase -rotate-1 text-shadow-chunky">Garbage Collection</h2>

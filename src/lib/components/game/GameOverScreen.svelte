@@ -1,9 +1,45 @@
 <script lang="ts">
   import { gameStore } from '$lib/stores/game.svelte';
-  import AnimatedCat from '../AnimatedCat.svelte';
-  import { fly, fade } from 'svelte/transition';
-  import { cubicOut } from 'svelte/easing';
   import type { Player } from '$lib/types/game';
+  import confetti from 'canvas-confetti';
+  import { onMount } from 'svelte';
+  import { elasticOut } from 'svelte/easing';
+  import { fade, fly } from 'svelte/transition';
+  import AnimatedCat from '../AnimatedCat.svelte';
+
+  onMount(() => {
+    // Fireworks effect!
+    const duration = 15 * 1000;
+    const animationEnd = Date.now() + duration;
+    const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+    function randomInRange(min: number, max: number) {
+      return Math.random() * (max - min) + min;
+    }
+
+    const interval: ReturnType<typeof setInterval> = setInterval(function() {
+      const timeLeft = animationEnd - Date.now();
+
+      if (timeLeft <= 0) {
+        return clearInterval(interval);
+      }
+
+      const particleCount = 50 * (timeLeft / duration);
+      // since particles fall down, start a bit higher than random
+      confetti({
+        ...defaults,
+        particleCount,
+        origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 }
+      });
+      confetti({
+        ...defaults,
+        particleCount,
+        origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 }
+      });
+    }, 250);
+    
+    return () => clearInterval(interval);
+  });
 
   // Computed Rankings
   const winner = gameStore.state.winner;
@@ -59,11 +95,11 @@
 
   function getPodiumHeight(rank: number) {
     switch (rank) {
-      case 1: return 'h-64 md:h-80';
-      case 2: return 'h-48 md:h-56';
-      case 3: return 'h-40 md:h-48';
-      case 4: return 'h-32 md:h-40';
-      default: return 'h-24 md:h-32';
+      case 1: return 'h-[35vh] md:h-[45vh]';
+      case 2: return 'h-[28vh] md:h-[35vh]';
+      case 3: return 'h-[23vh] md:h-[28vh]';
+      case 4: return 'h-[18vh] md:h-[22vh]';
+      default: return 'h-[15vh] md:h-[18vh]';
     }
   }
 
@@ -98,52 +134,79 @@
   .animate-float {
     animation: float-character 3s ease-in-out infinite;
   }
+  @keyframes spin-slow {
+    0% { transform: translate(-50%, -50%) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) rotate(360deg); }
+  }
+  .bg-sunburst {
+    background: repeating-conic-gradient(
+      from 0deg,
+      #fef08a 0deg 15deg,
+      #fde047 15deg 30deg
+    );
+    width: 300vmax;
+    height: 300vmax;
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    animation: spin-slow 60s linear infinite;
+    z-index: 0;
+  }
+  .bg-halftone {
+    background-image: radial-gradient(#d97706 1px, transparent 1px);
+    background-size: 20px 20px;
+    opacity: 0.15;
+    z-index: 1;
+  }
 </style>
 
-<div class="relative w-screen h-screen overflow-hidden flex flex-col items-center justify-end" style="background-color: #8a1717; background-image: radial-gradient(circle at top, #b92a2a 0%, #680d0d 100%);">
+<div class="relative w-screen h-screen overflow-hidden flex flex-col items-center justify-end bg-white">
+  
+  <!-- OOB Sunburst & Pop-art Halftone Background -->
+  <div class="bg-sunburst"></div>
+  <div class="absolute inset-0 bg-halftone"></div>
+  <div class="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent z-10 opacity-70"></div>
   
   <!-- "WINNER" TITLE -->
-  <div class="absolute top-8 md:top-16 left-1/2 -translate-x-1/2 z-30" in:fly={{ y: -50, duration: 800, easing: cubicOut, delay: 200 }}>
+  <div class="absolute top-8 md:top-16 left-1/2 -translate-x-1/2 z-30" in:fly={{ y: -80, duration: 1000, easing: elasticOut, delay: 200 }}>
     <h1 
-      class="text-[4rem] md:text-[8rem] font-black uppercase tracking-tighter"
-      style="color: white; -webkit-text-stroke: 4px #1c1c1c; filter: drop-shadow(0px 8px 10px rgba(0,0,0,0.5));"
+      class="text-[4rem] md:text-[8rem] font-black uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-br from-brand-red to-accent-red"
+      style="-webkit-text-stroke: 3px #1c1c1c; filter: drop-shadow(6px 6px 0px #1c1c1c);"
     >
       WINNER
     </h1>
   </div>
 
-  <!-- Flame Background Layer -->
-  <div class="absolute bottom-0 left-0 w-full h-1/3 z-10 opacity-80 animate-flame-slow" style="background-repeat: repeat-x; background-size: auto 100%; background-image: url('data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 1440 320\'><path fill=\'%23ff9900\' fill-opacity=\'1\' d=\'M0,256L48,229.3C96,203,192,149,288,144C384,139,480,181,576,197.3C672,213,768,203,864,170.7C960,139,1056,85,1152,90.7C1248,96,1344,160,1392,192L1440,224L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z\'></path></svg>');"></div>
-  <div class="absolute bottom-0 left-0 w-full h-1/4 z-10 opacity-90 animate-flame-fast" style="background-repeat: repeat-x; background-size: auto 100%; background-image: url('data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 1440 320\'><path fill=\'%23ff3300\' fill-opacity=\'1\' d=\'M0,192L60,170.7C120,149,240,107,360,106.7C480,107,600,149,720,176C840,203,960,213,1080,192C1200,171,1320,117,1380,90.7L1440,64L1440,320L1380,320C1320,320,1200,320,1080,320C960,320,840,320,720,320C600,320,480,320,360,320C240,320,120,320,60,320L0,320Z\'></path></svg>');"></div>
-
+  <!-- Flame Background Layer Removed -->
   <!-- Podiums Container -->
-  <div class="relative z-20 flex items-end justify-center gap-2 md:gap-6 mb-8 px-4 w-full max-w-6xl">
+  <div class="relative z-20 flex items-end justify-center gap-1.5 md:gap-6 mb-24 md:mb-8 px-2 md:px-4 w-full max-w-6xl">
     {#each arrangedPodiums as player, index (player.id)}
       <div 
-        class="flex flex-col items-center flex-1 max-w-50" 
-        in:fly={{ y: 200, duration: 600, delay: 500 + (Math.abs(2 - index) * 150), easing: cubicOut }}
+        class="flex flex-col items-center flex-1 max-w-48 md:max-w-56" 
+        in:fly={{ y: 300, duration: 1000, delay: 300 + (Math.abs(2 - index) * 200), easing: elasticOut }}
       >
         
         <!-- Character Avatar -->
         <div class="relative flex justify-center items-end -mb-2.5 w-full z-10 animate-float" style="animation-delay: {index * 0.2}s;">
           {#if player.rank === 1}
             <!-- 1st Place: Use Animated Cat or a happy avatar -->
-            <div class="w-32 md:w-56 drop-shadow-[0_10px_10px_rgba(0,0,0,0.5)]">
+            <div class="w-[35vw] max-w-48 md:max-w-56 drop-shadow-[0_10px_10px_rgba(0,0,0,0.5)]">
               <AnimatedCat />
             </div>
             {#if player.id === gameStore.localPlayer?.id}
-              <div class="absolute -right-4 top-0 bg-white border-2 border-brand-dark px-2 py-1 rounded-full text-xs font-black shadow-[2px_2px_0_var(--color-brand-dark)] rotate-12">
+              <div class="absolute -right-2 md:-right-4 top-0 bg-white border-2 border-brand-dark px-1.5 md:px-2 py-0.5 md:py-1 rounded-full text-[10px] md:text-xs font-black shadow-[2px_2px_0_var(--color-brand-dark)] rotate-12">
                 YOU ➔
               </div>
             {/if}
           {:else}
             <!-- Losers: Dead skull box -->
-            <div class="w-20 md:w-32 aspect-square bg-black border-4 border-brand-dark rounded-xl flex items-center justify-center relative drop-shadow-[0_5px_5px_rgba(0,0,0,0.5)]">
+            <div class="w-[15vw] max-w-24 md:max-w-32 aspect-square bg-black border-2 md:border-4 border-brand-dark rounded-xl flex items-center justify-center relative drop-shadow-[0_5px_5px_rgba(0,0,0,0.5)]">
               <!-- Skull face -->
-              <div class="text-white font-black text-3xl md:text-5xl">x_x</div>
+              <div class="text-white font-black text-xl md:text-5xl">x_x</div>
             </div>
             {#if player.id === gameStore.localPlayer?.id}
-              <div class="absolute -right-2 -top-4 bg-white border-2 border-brand-dark px-2 py-1 rounded-full text-xs font-black shadow-[2px_2px_0_var(--color-brand-dark)] rotate-12">
+              <div class="absolute -right-2 -top-4 bg-white border-2 border-brand-dark px-1.5 md:px-2 py-0.5 md:py-1 rounded-full text-[10px] md:text-xs font-black shadow-[2px_2px_0_var(--color-brand-dark)] rotate-12">
                 YOU ➔
               </div>
             {/if}
@@ -151,20 +214,19 @@
         </div>
 
         <!-- Name Tag -->
-        <div class="bg-white border-4 border-brand-dark px-2 md:px-4 py-1 w-[120%] z-20 shadow-[0_4px_0_var(--color-brand-dark)] flex justify-center items-center -rotate-1 -mb-1">
-          <span class="font-black text-brand-dark uppercase text-[10px] md:text-sm truncate w-full text-center tracking-wider">{player.name}</span>
+        <div class="bg-white border-2 md:border-4 border-brand-dark px-1 md:px-4 py-1 w-[130%] md:w-[120%] z-20 shadow-[0_2px_0_var(--color-brand-dark)] md:shadow-[0_4px_0_var(--color-brand-dark)] flex justify-center items-center -rotate-1 -mb-1">
+          <span class="font-black text-brand-dark uppercase text-[9px] md:text-sm truncate w-full text-center tracking-tight md:tracking-wider">{player.name}</span>
         </div>
 
         <!-- Podium Base -->
-        <!-- Banner shape: normal rectangle, but bottom is jagged/cut like a ribbon -->
+        <!-- Modern flat clean podium -->
         <div 
-          class="{getPodiumColor(player.rank)} w-full {getPodiumHeight(player.rank)} relative flex justify-center pt-6 shadow-[inset_0_-10px_20px_rgba(0,0,0,0.2),0_10px_10px_rgba(0,0,0,0.5)] border-x-4 border-t-4 border-brand-dark"
-          style="clip-path: polygon(0 0, 100% 0, 100% 90%, 50% 100%, 0 90%);"
+          class="{getPodiumColor(player.rank)} w-full {getPodiumHeight(player.rank)} relative flex justify-center pt-3 md:pt-6 shadow-[0_10px_20px_rgba(0,0,0,0.15)] border-x-2 border-t-2 border-brand-dark/20 rounded-t-3xl"
         >
           <!-- Rank Number -->
           <span 
-            class="font-black text-white text-3xl md:text-6xl drop-shadow-[2px_2px_0_#1c1c1c] {player.rank === 1 ? 'md:text-[5rem] mt-2' : ''}"
-            style="-webkit-text-stroke: 2px #1c1c1c;"
+            class="font-black text-white text-xl md:text-6xl drop-shadow-[1px_1px_0_#1c1c1c] md:drop-shadow-[2px_2px_0_#1c1c1c] {player.rank === 1 ? 'text-3xl md:text-[5rem] mt-1 md:mt-2' : ''}"
+            style="-webkit-text-stroke: 1px #1c1c1c;"
           >
             {getRankText(player.rank)}
           </span>
@@ -175,9 +237,9 @@
   </div>
 
   <!-- Main Lagi Button -->
-  <div class="absolute bottom-8 right-8 z-30" in:fade={{ delay: 1500, duration: 500 }}>
+  <div class="absolute bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:bottom-8 md:right-8 z-30 w-[90%] md:w-auto flex justify-center" in:fade={{ delay: 1500, duration: 500 }}>
     <button 
-      class="px-8 md:px-12 py-4 bg-accent-green text-white font-extrabold text-xl md:text-3xl uppercase border-chunky rounded-2xl shadow-chunky hover:-translate-y-1 hover:shadow-chunky-hover active:translate-y-1 active:shadow-none transition-all rotate-2" 
+      class="w-full md:w-auto px-8 md:px-12 py-3 md:py-4 bg-accent-green text-white font-extrabold text-2xl md:text-3xl uppercase border-chunky rounded-2xl shadow-chunky hover:-translate-y-1 hover:shadow-chunky-hover active:translate-y-1 active:shadow-none transition-all rotate-1 md:rotate-2" 
       onclick={() => location.reload()}
     >
       Main Lagi
@@ -185,3 +247,4 @@
   </div>
 
 </div>
+

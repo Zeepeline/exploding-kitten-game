@@ -37,19 +37,20 @@
   }
 
   body {
-    @apply bg-brand-red text-brand-dark font-sans min-h-screen antialiased;
+    @apply text-brand-dark font-sans min-h-screen antialiased overscroll-none;
+    background-color: var(--color-brand-red); /* fallback */
     touch-action: manipulation;
     -webkit-user-select: none; /* Cegah text selection di Safari */
     user-select: none; /* Cegah text selection global */
     -webkit-touch-callout: none; /* Cegah popup menu di iOS saat tahan layar */
     -webkit-tap-highlight-color: transparent; /* Hilangkan kotak abu-abu saat di-tap di Android */
-    background-image: radial-gradient(
-      circle at 50% 50%,
-      rgba(255, 255, 255, 0.15) 2px,
-      transparent 3px
-    );
-    background-size: 30px 30px;
-    animation: slideBg 8s linear infinite;
+    background-image: 
+      radial-gradient(circle at center, transparent 40%, rgba(0,0,0,0.85) 120%),
+      linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), 
+      url('../lib/assets/wood_seamless.jpg');
+    background-repeat: no-repeat, repeat, repeat;
+    background-size: 100vw 100vh, 2500px, 2500px;
+    background-attachment: fixed, scroll, scroll;
   }
 }
 

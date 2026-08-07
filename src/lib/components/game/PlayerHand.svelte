@@ -41,6 +41,7 @@
     
     const newCard = gameStore.localPlayer.hand.find((c: Card) => c.id === cardId);
     if (!newCard) return;
+    if (['ExplodingKitten', 'ImplodingKitten', 'Defuse'].includes(newCard.type)) return;
 
     if (selectedCards.length === 0) {
       selectedCards = [cardId];
@@ -92,7 +93,7 @@
   }
 </script>
 
-<div class="relative w-full flex justify-center pointer-events-none h-37.5 -mb-4 md:-mb-8" style="perspective: 1000px;">
+<div class="relative w-full flex justify-center pointer-events-none hand-container -mb-6 md:-mb-10" style="perspective: 1000px;">
   {#each gameStore.localPlayer.hand as card, index (card.id)}
     {@const isSelected = selectedCards.includes(card.id)}
     {@const total = gameStore.localPlayer.hand.length}
@@ -102,13 +103,12 @@
     
     <button 
       draggable="true"
-      class="relative transition-all duration-300 pointer-events-auto hover:-translate-y-4 cursor-pointer outline-none"
+      class="relative transition-all duration-300 pointer-events-auto hover:-translate-y-6 cursor-pointer outline-none player-card"
       style="
-        margin-top: 40px;
+        margin-top: 20px;
         z-index: {isSelected ? 100 : index};
         transform: rotate({rotation}deg) translateY({translateY}px);
-        width: 130px;
-        margin-left: {index === 0 ? '0' : '-60px'};
+        margin-left: {index === 0 ? '0' : 'var(--card-overlap)'};
         opacity: {draggedCardId === card.id ? 0.5 : 1};
       "
       ondragstart={(e) => handleDragStart(e, card.id)}
@@ -129,7 +129,7 @@
         {#if card.isMarked}
           <div class="absolute -top-3 -right-3 bg-brand-red text-white text-xs font-black px-2 py-1 rounded-full border-2 border-white shadow-lg rotate-12 z-20">MARKED</div>
         {/if}
-        {#if !(gameStore.localPlayer.isBlind && !card.isMarked) && !['Attack', 'Skip', 'Favor', 'Shuffle', 'SeeTheFuture', 'ExplodingKitten', 'ImplodingKitten', 'StreakingKitten', 'CurseOfTheCatButt', 'Mark', 'Defuse', 'Reverse', 'TargetedAttack', 'PersonalAttack', 'SuperSkip', 'DrawFromTheBottom', 'SwapTopAndBottom'].includes(card.type)}
+        {#if !(gameStore.localPlayer.isBlind && !card.isMarked) && !['Attack', 'Skip', 'Favor', 'Shuffle', 'SeeTheFuture', 'ExplodingKitten', 'ImplodingKitten', 'StreakingKitten', 'CurseOfTheCatButt', 'Mark', 'Defuse', 'Reverse', 'TargetedAttack', 'PersonalAttack', 'SuperSkip', 'DrawFromTheBottom', 'SwapTopAndBottom', 'Tacocat', 'FeralCat', 'RainbowRalphingCat', 'AlterTheFuture', 'Cattermelon', 'BeardCat', 'HairyPotatoCat'].includes(card.type)}
           <div class="absolute bottom-2 left-1 right-1 bg-white/90 border-2 border-brand-dark rounded-md px-1 py-0.5 shadow-[2px_2px_0px_rgba(0,0,0,1)]">
             <span class="text-[10px] md:text-xs font-extrabold text-brand-dark leading-tight block text-center truncate">{card.name}</span>
           </div>
@@ -138,3 +138,21 @@
     </button>
   {/each}
 </div>
+
+<style>
+  .hand-container {
+    --card-width: 110px;
+    --card-overlap: -50px;
+    height: 160px;
+  }
+  @media (min-width: 768px) {
+    .hand-container {
+      --card-width: 150px;
+      --card-overlap: -70px;
+      height: 220px;
+    }
+  }
+  .player-card {
+    width: var(--card-width);
+  }
+</style>

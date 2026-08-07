@@ -74,8 +74,8 @@
         {:else}
           {#each gameStore.state.players as player (player.id)}
             <div class="flex items-center gap-3 bg-brand-red text-white py-2 px-4 rounded-xl border-[3px] border-brand-dark shadow-[3px_3px_0px_rgba(0,0,0,0.3)] hover:scale-105 transition-transform">
-              <div class="text-2xl bg-white w-9 h-9 flex items-center justify-center rounded-full border-2 border-brand-dark">
-                {player.isBot ? '🤖' : '🐱'}
+              <div class="bg-white w-10 h-10 flex items-center justify-center rounded-full border-2 border-brand-dark overflow-hidden shadow-[2px_2px_0px_rgba(0,0,0,0.5)]">
+                <img src={!player.isBot ? '/avatars/bot_5.svg' : `/avatars/bot_${(gameStore.state.players.filter(p => p.isBot).findIndex(p => p.id === player.id) % 10) + 1}.svg`} alt="Avatar" class="w-full h-full object-cover" />
               </div>
               <span class="font-bold text-lg">{player.name} {player.isBot ? '(Bot)' : ''}</span>
             </div>

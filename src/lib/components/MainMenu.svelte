@@ -1,6 +1,8 @@
 <script lang="ts">
   import btnIcon1 from '$lib/assets/btn_icon_1.png';
   import btnIcon2 from '$lib/assets/btn_icon_2.png';
+  import catarantulaIcon from '$lib/assets/catarantula_cat.png';
+  import explodingIcon from '$lib/assets/exploding.jpeg';
   import AnimatedCat from '$lib/components/AnimatedCat.svelte';
   import InstructionsModal from '$lib/components/InstructionsModal.svelte';
   import { gameStore } from '$lib/stores/game.svelte';
@@ -185,9 +187,9 @@
   </div>
 
   <!-- Main Content Area -->
-  <div class="absolute inset-0 pt-36 pb-8 px-4 md:px-12 flex flex-col lg:flex-row items-center justify-center lg:justify-end gap-10 lg:gap-8 z-20 overflow-y-auto">
+  <div class="absolute inset-0 pt-36 pb-8 px-4 md:px-12 flex flex-col lg:flex-row items-center justify-center lg:justify-end gap-10 lg:gap-8 z-20 overflow-y-auto overscroll-none">
     
-    <div class="flex flex-col items-center justify-center lg:mr-24 gap-16 mt-8 sm:mt-0" bind:this={buttonsContainer}>
+    <div class="flex flex-col items-center justify-center lg:mr-24 gap-12 sm:gap-8 mt-8 sm:mt-0" bind:this={buttonsContainer}>
       
       <!-- Call to Action Text -->
       <div class="w-full flex justify-center z-30">
@@ -198,8 +200,10 @@
         </div>
       </div>
 
-      <!-- Top Row: PLAY WITH YOURSELF (SOLO) -->
-      <div class="flex justify-center w-full mt-4">
+      <!-- Grid Container for Buttons -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-20 sm:gap-x-12 sm:gap-y-24 justify-items-center w-full mt-12 sm:mt-16">
+        
+        <!-- PLAY WITH YOURSELF (SOLO) -->
         <button 
           class="w-64 sm:w-72 h-48 sm:h-56 bg-[#4BA3D7] border-[6px] border-brand-dark rounded-3xl shadow-[8px_8px_0px_var(--color-brand-dark)] relative flex flex-col justify-end p-4 transition-all hover:scale-105 active:scale-95 active:shadow-[4px_4px_0px_var(--color-brand-dark)] rotate-[-4deg]"
           onclick={() => selectMode('solo')}
@@ -213,19 +217,15 @@
             <p class="text-white font-bold text-[10px] sm:text-xs uppercase leading-tight drop-shadow-md px-2">Duel offline with up to four crafty AI opponents</p>
           </div>
         </button>
-      </div>
 
-      <!-- Bottom Row -->
-      <div class="flex flex-col sm:flex-row gap-20 sm:gap-16 justify-center w-full mt-4">
-        
         <!-- PLAY WITH FRIENDS (HOTSEAT) -->
         <button 
-          class="w-64 sm:w-72 h-48 sm:h-56 bg-[#E79F17] border-[6px] border-brand-dark rounded-3xl shadow-[8px_8px_0px_var(--color-brand-dark)] relative flex flex-col justify-end p-4 transition-all hover:scale-105 active:scale-95 active:shadow-[4px_4px_0px_var(--color-brand-dark)] rotate-3 sm:mt-8"
+          class="w-64 sm:w-72 h-48 sm:h-56 bg-[#E79F17] border-[6px] border-brand-dark rounded-3xl shadow-[8px_8px_0px_var(--color-brand-dark)] relative flex flex-col justify-end p-4 transition-all hover:scale-105 active:scale-95 active:shadow-[4px_4px_0px_var(--color-brand-dark)] rotate-3"
           onclick={() => selectMode('hotseat')}
           onmouseenter={() => audio.playHover()}
         >
           <div class="absolute -top-12 left-1/2 -translate-x-1/2 w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden border-4 sm:border-[6px] border-brand-dark shadow-[4px_4px_0_rgba(0,0,0,1)] bg-white z-20 group-hover:-translate-y-2 transition-transform flex items-center justify-center">
-            <img src={btnIcon1} alt="Hotseat" class="w-full h-full object-cover" />
+            <img src={explodingIcon} alt="Hotseat" class="w-full h-full object-cover" />
           </div>
           <div class="text-center">
             <h2 class="text-white font-extrabold text-2xl sm:text-3xl uppercase text-shadow-chunky mb-2 leading-none">Play With<br>Friends</h2>
@@ -247,8 +247,23 @@
             <p class="text-white font-bold text-[10px] sm:text-xs uppercase leading-tight drop-shadow-md px-2">Face off against online foes using a private room code!</p>
           </div>
         </button>
-      </div>
 
+        <!-- CARA BERMAIN -->
+        <button 
+          class="w-64 sm:w-72 h-48 sm:h-56 bg-[#E91E63] border-[6px] border-brand-dark rounded-3xl shadow-[8px_8px_0px_var(--color-brand-dark)] relative flex flex-col justify-end p-4 transition-all hover:scale-105 active:scale-95 active:shadow-[4px_4px_0px_var(--color-brand-dark)] rotate-1"
+          onclick={() => { audio.playHover(); isInstructionsOpen = true; }}
+          onmouseenter={() => audio.playHover()}
+        >
+          <div class="absolute -top-12 left-1/2 -translate-x-1/2 w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden border-4 sm:border-[6px] border-brand-dark shadow-[4px_4px_0_rgba(0,0,0,1)] bg-white z-20 group-hover:-translate-y-2 transition-transform flex items-center justify-center">
+            <img src={catarantulaIcon} alt="Cara Bermain" class="w-full h-full object-cover" />
+          </div>
+          <div class="text-center">
+            <h2 class="text-white font-extrabold text-2xl sm:text-3xl uppercase text-shadow-chunky mb-2 leading-none">Cara<br>Bermain</h2>
+            <p class="text-white font-bold text-[10px] sm:text-xs uppercase leading-tight drop-shadow-md px-2">Pelajari cara bertahan hidup dari ledakan kucing!</p>
+          </div>
+        </button>
+
+      </div>
     </div>
   </div>
 

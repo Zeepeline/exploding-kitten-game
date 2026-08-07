@@ -199,5 +199,24 @@ export function generateStandardDeck(): Card[] {
     }
   }
 
+  // Phase 1 Expansion Additions
+  for (let i = 0; i < 2; i++) {
+    deck.push(createCard("Clone", "Clone", "Tiru aksi dari kartu terakhir yang dimainkan."));
+  }
+  for (let i = 0; i < 2; i++) {
+    deck.push(createCard("ShareTheFuture", "Share The Future", "Intip 3 kartu teratas dan tunjukkan pada semua pemain."));
+  }
+  for (let i = 0; i < 2; i++) {
+    deck.push(createCard("DigDeeper", "Dig Deeper", "Lihat kartu teratas, ambil atau kembalikan dan ambil yang bawahnya."));
+  }
+  for (let i = 0; i < 2; i++) {
+    deck.push(createCard("Bury", "Bury", "Ambil kartu, lalu sisipkan kembali ke dalam deck."));
+  }
+  
+  // Phase 2 Expansion Additions
+  for (let i = 0; i < 2; i++) {
+    deck.push(createCard("BarkingKitten", "Barking Kitten", "Jika ada lawan yang pegang, lawan meledak! Jika tidak, jadi jebakan untuk penarik berikutnya."));
+  }
+
   return deck;
 }

@@ -5,13 +5,14 @@
   import { untrack } from 'svelte';
   import { fade, fly } from 'svelte/transition';
 // Import Child Components
-  import HistorySidebar from './game/HistorySidebar.svelte';
+  import ActionToast from './game/ActionToast.svelte';
   import InterruptionWindow from './game/InterruptionWindow.svelte';
   import OpponentsList from './game/OpponentsList.svelte';
   import PendingActionModal from './game/PendingActionModal.svelte';
   import PlayerControls from './game/PlayerControls.svelte';
   import PlayerHand from './game/PlayerHand.svelte';
   import YourTurnBanner from './game/YourTurnBanner.svelte';
+  import InstructionsModal from './InstructionsModal.svelte';
 
   // Turn Banner State
   let showYourTurnBanner = $state(false);
@@ -20,12 +21,18 @@
   // Interaksi State
   let selectedCards = $state<string[]>([]);
   let selectedTargetId = $state<string>('');
+  let isInstructionsOpen = $state(false);
   
   // Ambil detail kartu dari kartu yang sedang dipilih (yang terakhir dipilih)
   let detailCard = $derived(
     selectedCards.length > 0 
       ? gameStore.localPlayer.hand.find(c => c.id === selectedCards[selectedCards.length - 1]) 
       : null
+  );
+
+  let needsTarget = $derived(
+    selectedCards.length > 0 && 
+    (['Favor', 'TargetedAttack', 'Mark', 'CurseOfTheCatButt'].includes(gameStore.localPlayer.hand.find(c => c.id === selectedCards[0])?.type || '') || selectedCards.length === 2)
   );
 
   // Mobile Detail Modal State
@@ -110,7 +117,7 @@
   }
 </script>
 
-<div class="h-screen w-screen bg-brand-light flex flex-col md:flex-row overflow-hidden relative">
+<div class="h-screen w-screen bg-transparent flex flex-col md:flex-row overflow-hidden relative">
   <!-- Detail Kartu Sidebar (Kiri) -->
   <div class="hidden lg:flex w-88 xl:w-104 bg-brand-offwhite border-r-[6px] border-brand-dark flex-col h-screen shadow-[6px_0px_15px_rgba(0,0,0,0.1)] z-20 shrink-0 p-4 xl:p-6 items-center justify-start transition-all">
     <div class="w-full bg-accent-blue border-b-4 border-brand-dark pb-2 mb-6">
@@ -137,38 +144,27 @@
   
     <PendingActionModal />
 
-    <!-- Header Bar -->
-    <div class="flex flex-col md:flex-row justify-between items-center bg-white border-chunky p-3 md:px-8 rounded-2xl shadow-[6px_6px_0px_var(--color-brand-dark)] mb-2 md:mb-4 gap-2 md:gap-0 z-10 relative shrink-0">
-      <div class="flex items-center gap-3 md:gap-4 w-full md:w-auto justify-between md:justify-start">
-        <button 
-          class="bg-brand-dark text-white p-2 px-3 md:px-4 font-extrabold border-2 border-transparent rounded-xl shadow-[3px_3px_0px_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_rgba(0,0,0,0.3)] hover:bg-accent-red transition-all text-xs md:text-sm uppercase shrink-0"
-          onclick={() => confirm('Yakin ingin mengakhiri permainan?') && (gameStore.state.status = 'menu')}
-          title="Akhiri Permainan"
-        >
-          <span class="hidden md:inline">Akhiri</span>
-          <span class="md:hidden">Keluar</span>
-        </button>
-        <h1 class="text-xl md:text-3xl font-extrabold text-accent-red uppercase tracking-widest text-shadow-chunky m-0 text-center">Meja Permainan</h1>
-        <!-- Placeholder div to balance flex on mobile -->
-        <div class="w-16 md:hidden"></div> 
-      </div>
-      {#if gameStore.currentPlayer.id === gameStore.localPlayer.id}
-        <p class="text-sm md:text-xl font-black text-brand-dark bg-[#4ade80] py-1.5 px-3 md:py-2 md:px-6 rounded-xl border-[3px] border-brand-dark rotate-2 m-0 text-center shadow-[4px_4px_0px_rgba(0,0,0,0.3)] animate-pulse">✨ GILIRANMU! ✨</p>
-      {:else}
-        <div class="flex items-center gap-2">
-          <p class="text-sm md:text-xl font-bold text-brand-dark bg-accent-yellow py-1.5 px-3 md:py-2 md:px-6 rounded-xl border-[3px] border-brand-dark rotate-2 m-0 text-center">Menunggu {gameStore.currentPlayer.name}...</p>
-          {#if gameStore.currentPlayer.isBot}
-            <button 
-              class="bg-accent-red text-white text-[10px] md:text-xs font-black px-2 md:px-3 py-1.5 rounded-lg border-2 border-brand-dark shadow-[2px_2px_0px_rgba(0,0,0,0.4)] hover:-translate-y-0.5 hover:shadow-[3px_3px_0px_rgba(0,0,0,0.4)] active:translate-y-0.5 active:shadow-none cursor-pointer uppercase transition-all" 
-              onclick={() => gameStore.forceSkipTurn()}
-              title="Paksa bot melewati giliran jika bug"
-            >
-              Skip Bot
-            </button>
-          {/if}
-        </div>
-      {/if}
-    </div>
+    <!-- Exit Button -->
+    <button 
+      class="absolute top-4 left-4 md:top-6 md:left-6 z-50 w-10 h-10 md:w-12 md:h-12 bg-white text-brand-dark font-black font-serif border-4 border-brand-dark rounded-full shadow-[4px_4px_0_var(--color-brand-dark)] text-xl md:text-2xl hover:scale-110 active:scale-95 active:shadow-none transition-all flex items-center justify-center cursor-pointer"
+      onclick={() => confirm('Yakin ingin mengakhiri permainan?') && (gameStore.state.status = 'menu')}
+      title="Akhiri Permainan"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 md:w-6 md:h-6 text-accent-red">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+        <polyline points="16 17 21 12 16 7"></polyline>
+        <line x1="21" y1="12" x2="9" y2="12"></line>
+      </svg>
+    </button>
+
+    <!-- Info Button -->
+    <button 
+      class="absolute top-4 right-4 md:top-6 md:right-6 z-50 w-10 h-10 md:w-12 md:h-12 bg-white text-brand-dark font-black font-serif italic border-4 border-brand-dark rounded-full shadow-[4px_4px_0_var(--color-brand-dark)] text-xl md:text-2xl hover:scale-110 active:scale-95 active:shadow-none transition-all flex items-center justify-center cursor-pointer"
+      onclick={() => { audio.playHover(); isInstructionsOpen = true; }}
+      title="Panduan Bermain"
+    >
+      i
+    </button>
 
     <!-- Mobile History Log (visible below lg) -->
     <div class="lg:hidden h-24 mb-3 bg-brand-offwhite border-[3px] border-brand-dark rounded-xl shadow-[4px_4px_0px_var(--color-brand-dark)] overflow-y-auto p-2 flex flex-col gap-2 shrink-0">
@@ -186,73 +182,96 @@
       {/if}
     </div>
 
-    <!-- Action Log Toast -->
-    <div class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-[90%] md:w-auto flex justify-center">
-      {#if gameStore.state.actionLog}
-        {#key gameStore.state.actionLog.id}
-          <div class="fixed top-24 left-1/2 -translate-x-1/2 z-100 pointer-events-none w-[95%] sm:w-max max-w-3xl" in:fly={{ y: 20, duration: 400 }} out:fade={{ duration: 300 }}>
-            <div class="bg-brand-dark text-white px-6 py-4 rounded-2xl border-[3px] border-white shadow-[0_4px_15px_rgba(0,0,0,0.5)] flex items-center justify-center gap-4 w-full">
-              <span class="text-2xl shrink-0">📢</span>
-              <span class="font-bold text-base md:text-xl text-center leading-tight">{gameStore.state.actionLog.message}</span>
-            </div>
-          </div>
-        {/key}
-      {/if}
-    </div>
 
     <!-- OPPONENTS AREA (Outside Table) -->
-    <div class="flex flex-row justify-center gap-4 md:gap-8 mb-4 z-10 shrink-0 flex-wrap">
-      <OpponentsList />
+    <div class="flex flex-row justify-around w-full px-4 md:px-12 mb-4 z-10 shrink-0">
+      <OpponentsList 
+        {needsTarget} 
+        selectedTargetId={selectedTargetId} 
+        onSelectTarget={(id) => selectedTargetId = id} 
+      />
     </div>
 
     <!-- TABLE AREA: Center -->
-    <div class="relative flex-1 min-h-[62.5px] md:min-h-31.25 bg-brand-offwhite border-chunky-lg rounded-3xl shadow-chunky-xl overflow-hidden" style="background-image: radial-gradient(var(--color-brand-dark) 1px, transparent 1px); background-size: 30px 20px;">
+    <div class="relative flex-1 min-h-[62.5px] md:min-h-31.25 bg-transparent overflow-hidden">
       
+      <!-- Info button moved to Main Game Area -->
+
+
       <InterruptionWindow />
 
       <!-- Center Table: Draw & Discard Piles -->
-      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none">
-        <div class="flex flex-row gap-6 md:gap-12 justify-center items-center">
+      <div class="absolute top-[55%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none">
+        <div class="flex flex-row gap-12 md:gap-24 justify-center items-center">
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="w-28 h-40 md:w-35 md:h-50 rounded-2xl relative flex flex-col justify-center items-center shadow-chunky-lg transition-all duration-200 border-chunky {gameStore.currentPlayer.id === gameStore.localPlayer.id ? 'bg-brand-red cursor-pointer pointer-events-auto hover:-translate-y-1 hover:shadow-chunky-xl active:translate-y-0.5 active:shadow-[4px_4px_0px_rgba(0,0,0,0.4)]' : 'bg-[#a32222] opacity-80 cursor-not-allowed pointer-events-auto'}" 
+          <div class="w-28 h-40 md:w-36 md:h-52 rounded-2xl relative flex flex-col justify-center items-center shadow-chunky-lg transition-all duration-200 border-chunky rotate-[-15deg] {gameStore.currentPlayer.id === gameStore.localPlayer.id ? 'bg-brand-red cursor-pointer pointer-events-auto hover:-translate-y-1 hover:shadow-chunky-xl active:translate-y-0.5 active:shadow-[4px_4px_0px_rgba(0,0,0,0.4)]' : 'bg-[#a32222] opacity-80 cursor-not-allowed pointer-events-auto'}" 
             onmouseenter={() => gameStore.currentPlayer.id === gameStore.localPlayer.id && audio.playHover()}
             onclick={() => { 
               if (gameStore.currentPlayer.id === gameStore.localPlayer.id) audio.playDraw(); 
               handleDraw(); 
             }} 
             title="Ambil Kartu (Akhiri Giliran)">
-            <div class="absolute inset-0 z-1 bg-[#d13030] flex items-center justify-center text-center text-white font-extrabold text-sm md:text-lg tracking-wider p-2 md:p-4 border-[6px] md:border-8 border-[#a32222] box-border rounded-2xl" style="background-image: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(0,0,0,0.1) 10px, rgba(0,0,0,0.1) 20px); text-shadow: 2px 2px 0 #000;">
-              <span class="leading-tight">EXPLODING<br/>KITTENS</span>
+            <div class="absolute inset-0 z-1 border-4 md:border-[6px] border-brand-dark rounded-2xl overflow-hidden bg-white">
+              <img src="/cards/card_back.png" class="w-full h-full object-cover hover:scale-105 transition-transform" alt="Deck" />
             </div>
             <span class="absolute -top-3 -right-3 md:-top-4 md:-right-4 bg-accent-yellow text-brand-dark w-8 h-8 md:w-9 md:h-9 flex items-center justify-center rounded-full font-extrabold text-base md:text-lg border-[3px] border-brand-dark z-10">{gameStore.state.deck.length}</span>
             <div class="absolute -bottom-7 md:-bottom-9 left-1/2 -translate-x-1/2 z-20 font-extrabold text-lg md:text-xl tracking-widest text-brand-dark bg-white py-1 px-3 md:px-4 border-[3px] border-brand-dark rounded-xl -rotate-2 whitespace-nowrap">DRAW</div>
           </div>
           <!-- Discard pile (Top card) -->
-          <div class="w-28 h-40 md:w-35 md:h-50 relative pointer-events-none flex items-center justify-center">
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div 
+            class="w-28 h-40 md:w-36 md:h-52 relative flex items-center justify-center {selectedCards.length > 0 ? 'cursor-pointer pointer-events-auto' : 'pointer-events-none'}"
+            onclick={() => {
+              if (selectedCards.length > 0) {
+                if (needsTarget && !selectedTargetId) return;
+                handlePlayCards();
+              }
+            }}
+          >
             {#if gameStore.state.discardPile.length > 0}
               {@const topCard = gameStore.state.discardPile[gameStore.state.discardPile.length - 1]}
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
               <img 
                 src={getCardImage(topCard.type)} 
-                class="absolute w-28 md:w-35 rounded-xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] pointer-events-auto cursor-pointer hover:-translate-y-1 hover:shadow-[6px_6px_0px_var(--color-brand-dark)] transition-all" 
+                class="absolute w-28 h-40 md:w-36 md:h-52 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] pointer-events-auto cursor-pointer hover:-translate-y-1 hover:shadow-[6px_6px_0px_var(--color-brand-dark)] rotate-[15deg] transition-all {selectedCards.length > 0 ? 'ring-[6px] ring-accent-green ring-offset-2 ring-offset-transparent scale-105' : ''}" 
                 alt={topCard.type}
-                onclick={() => mobileDetailCardId = topCard.id}
+                onclick={(e) => {
+                  if (selectedCards.length > 0) {
+                    e.stopPropagation();
+                    if (needsTarget && !selectedTargetId) return;
+                    handlePlayCards();
+                  } else {
+                    mobileDetailCardId = topCard.id;
+                  }
+                }}
               />
+            {:else}
+              <!-- If discard pile is empty but cards are selected, show a placeholder slot to click -->
+              <div class="absolute inset-0 rounded-2xl border-4 border-dashed border-brand-dark/40 flex items-center justify-center text-brand-dark/40 font-bold bg-black/5 pointer-events-auto">
+                TAP BUANG
+              </div>
             {/if}
           </div>
         </div>
       </div>
     </div>
 
+    {#if gameStore.localPlayer.deployedBarkingKitten}
+      <div class="absolute bottom-40 md:bottom-48 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-brand-red text-white p-2 px-4 rounded-full border-2 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] animate-bounce pointer-events-none whitespace-nowrap">
+        <span class="text-xl">🐶</span>
+        <span class="font-extrabold text-sm md:text-base tracking-wide">Jebakan Barking Kitten Aktif!</span>
+      </div>
+    {/if}
+
     <PlayerHand bind:selectedCards onlongpress={(id) => mobileDetailCardId = id} />
 
-    <PlayerControls bind:selectedCards bind:selectedTargetId {handlePlayCards} />
+    <PlayerControls bind:selectedCards bind:selectedTargetId />
 
   </div>
 
-  <HistorySidebar />
 
   <!-- Mobile Detail Modal -->
   {#if mobileDetailCard}
@@ -291,13 +310,23 @@
   <!-- Drawn Card Popup Animation -->
   {#if drawnCardPopup}
     <div class="fixed inset-0 z-160 flex items-center justify-center pointer-events-none" transition:fade={{duration: 150}}>
-      <div class="flex flex-col items-center" in:fly={{ y: 50, duration: 300, delay: 100 }} out:fly={{ y: -50, duration: 200 }}>
+      <!-- Dark backdrop behind the card -->
+      <div class="absolute inset-0 bg-black/60 pointer-events-none"></div>
+      
+      <div class="flex flex-col items-center -translate-x-8 translate-y-8 md:-translate-x-16 md:translate-y-16 -rotate-3 relative z-10" in:fly={{ y: 50, duration: 300, delay: 100 }} out:fly={{ y: -50, duration: 200 }}>
         <h2 class="text-4xl md:text-5xl font-extrabold text-white text-shadow-chunky uppercase mb-4 tracking-wider rotate-2 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)]">{drawnCardTitle}</h2>
         <img src={getCardImage(drawnCardPopup.type)} class="w-56 md:w-64 rounded-2xl border-[6px] border-white shadow-[0_0_30px_rgba(255,255,255,0.6)] drop-shadow-[0_10px_10px_rgba(0,0,0,0.6)]" alt={drawnCardPopup.type} />
       </div>
     </div>
   {/if}
 
+  <ActionToast />
+
   <!-- Your Turn Banner -->
   <YourTurnBanner show={showYourTurnBanner} />
+
+  <InstructionsModal 
+    isOpen={isInstructionsOpen} 
+    onClose={() => isInstructionsOpen = false} 
+  />
 </div>

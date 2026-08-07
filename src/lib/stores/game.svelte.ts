@@ -32,10 +32,123 @@ export class GameStore {
 
   private logCounter = 0;
 
+  private convertToStoryMessage(message: string): string {
+    if (message.endsWith("menarik kartu.")) {
+      const name = message.replace(" menarik kartu.", "");
+      const stories = [
+        `Dengan keringat dingin, ${name} memberanikan diri menarik selembar kartu... Dan ia selamat!`,
+        `${name} memejamkan mata erat-erat dan mencabut satu kartu. Fiuh!`,
+        `${name} mengambil kartu dari dek dengan tangan gemetar...`,
+        `Takdir berpihak pada ${name}! Satu kartu ditarik dengan aman.`
+      ];
+      return stories[Math.floor(Math.random() * stories.length)];
+    }
+    if (message.endsWith("meledak (Imploding Kitten)!")) {
+      const name = message.replace(" meledak (Imploding Kitten)!", "");
+      return `💥 DUARRR! ${name} tersedot lubang hitam dari Imploding Kitten dan hancur lebur!`;
+    }
+    if (message === "Aksi DIBATALKAN (NOPED)!") {
+      const stories = [
+        `TIDAK BISA! Seekor Jackanope melompat dan membatalkan aksi tersebut! NOPED!`,
+        `GAK BOLEH! Aksi barusan digagalkan secara kejam oleh kartu NOPE!`,
+        `NOPE! Aksi tersebut hangus terbakar penolakan!`
+      ];
+      return stories[Math.floor(Math.random() * stories.length)];
+    }
+    if (message.endsWith("memainkan Pair!")) {
+      const name = message.replace(" memainkan Pair!", "");
+      return `👥 ${name} mengeluarkan sepasang kucing kembar untuk melancarkan rencana jahatnya!`;
+    }
+    if (message.includes("mengeksekusi Skip")) {
+      const name = message.split(" mengeksekusi ")[0];
+      const stories = [
+        `💨 ${name} melompati gilirannya secepat kilat!`,
+        `Jurus seribu bayang! ${name} kabur dan melempar gilirannya ke pemain berikutnya!`,
+        `Kaburr! ${name} menggunakan kartu Skip untuk menghindari maut.`
+      ];
+      return stories[Math.floor(Math.random() * stories.length)];
+    }
+    if (message.includes("mengeksekusi Shuffle")) {
+      const name = message.split(" mengeksekusi ")[0];
+      const stories = [
+        `🔄 ${name} mengocok dek dengan liar sampai semua kartu pusing!`,
+        `Takdir diacak kembali! ${name} mengocok tumpukan kartu.`,
+        `Dek diacak-acak oleh ${name} seperti sedang blender bumbu dapur!`
+      ];
+      return stories[Math.floor(Math.random() * stories.length)];
+    }
+    if (message.includes("mengeksekusi Attack")) {
+      const name = message.split(" mengeksekusi ")[0];
+      return `⚔️ SERANGAN! ${name} menyerang! Pemain berikutnya harus mengambil 2 giliran sekaligus!`;
+    }
+    if (message.includes("mengeksekusi TargetedAttack")) {
+      const name = message.split(" mengeksekusi ")[0];
+      return `🎯 SERANGAN BERPRESEISI! ${name} mengirimkan panda penendang selangkangan ke targetnya!`;
+    }
+    if (message.includes("mengeksekusi SeeTheFuture")) {
+      const name = message.split(" mengeksekusi ")[0];
+      return `🔮 ${name} menggunakan bola kristal untuk mengintip 3 kartu teratas dek...`;
+    }
+    if (message.includes("mengeksekusi AlterTheFuture")) {
+      const name = message.split(" mengeksekusi ")[0];
+      return `🧙‍♂️ ${name} merapal mantra Alter The Future untuk mengubah takdir dek!`;
+    }
+    if (message.endsWith("menjinakkan bom!")) {
+      const name = message.replace(" menjinakkan bom!", "");
+      const stories = [
+        `🛠️ KABEL DIKAPOK! ${name} berhasil menjinakkan Exploding Kitten dengan Defuse!`,
+        `Fiuh! ${name} selamat dari maut setelah menjinakkan bom tepat waktu!`,
+        `Bom berhasil dilegitimasi! ${name} aman berkat kartu Defuse.`
+      ];
+      return stories[Math.floor(Math.random() * stories.length)];
+    }
+    if (message.endsWith("meledak!")) {
+      const name = message.replace(" meledak!", "");
+      const stories = [
+        `💥 KABOOM! ${name} meledak menjadi serpihan debu kosmik! Dadah...`,
+        `💥 DUARRR! ${name} hangus terbakar ledakan Exploding Kitten!`,
+        `💥 RIP! ${name} tereliminasi akibat ledakan kucing pembawa bom!`
+      ];
+      return stories[Math.floor(Math.random() * stories.length)];
+    }
+    if (message.includes("mencuri kartu")) {
+      const match = message.match(/(.+) mencuri kartu (.+) dari (.+)!/);
+      if (match) {
+        const stealer = match[1];
+        const card = match[2];
+        const target = match[3];
+        const stories = [
+          `🥷 Copet! ${stealer} menyelinap dan mencuri kartu ${card} dari tangan ${target}!`,
+          `Tangan jahil ${stealer} berhasil merampas kartu ${card} milik ${target}!`,
+          `💥 Aksi pencurian! ${stealer} mengambil kartu ${card} dari dompet ${target}!`
+        ];
+        return stories[Math.floor(Math.random() * stories.length)];
+      }
+    }
+    if (message.includes("menarik kartu dari bawah")) {
+      const name = message.split(" menarik kartu dari bawah")[0];
+      return `🥪 ${name} memakan roti penakutnya dan menarik kartu paling bawah dek!`;
+    }
+    if (message.includes("menukar kartu atas dan bawah")) {
+      const name = message.split(" menukar kartu atas dan bawah")[0];
+      return `🔄 ${name} membalikkan takdir dek dengan menukar kartu paling atas dan paling bawah!`;
+    }
+    if (message.includes("mengeksekusi Favor")) {
+      const name = message.split(" mengeksekusi ")[0];
+      return `🥺 ${name} meminta belas kasihan (Favor) untuk mendapatkan kartu gratis!`;
+    }
+    if (message.includes("mengeksekusi Nope")) {
+      const name = message.split(" mengeksekusi ")[0];
+      return `🙅‍♂️ ${name} berteriak "NOPE!" untuk membatalkan aksi!`;
+    }
+    return message;
+  }
+
   logAction(message: string) {
     const timestamp = Date.now();
     this.logCounter++;
-    const log = { message, timestamp, id: this.logCounter };
+    const storyMessage = this.convertToStoryMessage(message);
+    const log = { message: storyMessage, timestamp, id: this.logCounter };
     this.state.actionLog = log;
     this.state.actionHistory = [...this.state.actionHistory, log];
   }
@@ -337,7 +450,17 @@ export class GameStore {
       this.state.lastDrawnCard = card;
     }
 
-    if (card.type === "ImplodingKitten") {
+    if (card.type === "BarkingKitten") {
+      const trapper = this.state.players.find(p => p.isAlive && p.id !== player.id && p.deployedBarkingKitten);
+      if (trapper) {
+        this.logAction(`${player.name} menarik Barking Kitten! Jebakan ${trapper.name} MELEDAK di wajah ${player.name}!`);
+        trapper.deployedBarkingKitten = false;
+        this.handleExplosion(player, card);
+      } else {
+        player.hand.push(card);
+        this.endCurrentTurn();
+      }
+    } else if (card.type === "ImplodingKitten") {
       if (card.isFaceUp) {
         audio.playExplosion();
         this.logAction(`${player.name} meledak (Imploding Kitten)!`);
@@ -345,7 +468,18 @@ export class GameStore {
         this.state.deadPlayerIds = this.state.deadPlayerIds || [];
         this.state.deadPlayerIds.push(player.id);
         this.state.discardPile.push(card);
-        this.state.discardPile.push(...player.hand);
+        
+        // Official Rule: If player dies with an Exploding Kitten in hand (from Streaking), it goes back to deck
+        const explodingInHand = player.hand.filter(c => c.type === "ExplodingKitten");
+        const otherCards = player.hand.filter(c => c.type !== "ExplodingKitten");
+        this.state.discardPile.push(...otherCards);
+        
+        for (const ek of explodingInHand) {
+          const randomPos = Math.floor(Math.random() * (this.state.deck.length + 1));
+          this.state.deck.splice(randomPos, 0, ek);
+          this.logAction(`1 Exploding Kitten rahasia kembali ke deck!`);
+        }
+        
         player.hand = [];
         this.checkWinCondition();
         if (this.state.status === "playing") this.endCurrentTurn();
@@ -399,8 +533,17 @@ export class GameStore {
     if (cardsToPlay.length !== cardIds.length) return; // Ada kartu yang tidak valid
     if (cardsToPlay.length === 0) return;
 
-    // Cek apakah Nope
-    if (cardsToPlay[0].type === "Nope") {
+    // Resolusi Virtual untuk Clone
+    let typeToPlay = cardsToPlay[0].type;
+    if (typeToPlay === "Clone") {
+      const topDiscard = this.state.discardPile[this.state.discardPile.length - 1];
+      if (topDiscard) {
+        typeToPlay = topDiscard.type;
+      }
+    }
+
+    // Cek apakah Nope (atau Clone yang meniru Nope)
+    if (typeToPlay === "Nope") {
       if (!this.state.interruptionPending) return; // Tidak ada yang bisa di-nope
     } else {
       // Bukan Nope, harus giliran sendiri
@@ -418,7 +561,7 @@ export class GameStore {
 
     // --- LOGIKA OFFLINE ---
 
-    if (cardsToPlay[0].type === "Nope") {
+    if (typeToPlay === "Nope") {
       this.removeCardsFromHandAndDiscard(player, cardsToPlay);
       this.state.interruptionPending!.nopeCount++;
       this.state.interruptionPending!.timeoutAt = Date.now() + 5000;
@@ -546,12 +689,28 @@ export class GameStore {
       return;
     }
 
-    const card = this.state.discardPile.find((c) => c.id === cardIds[0]);
+    let card = this.state.discardPile.find((c) => c.id === cardIds[0]);
     if (!card) {
       if (this.state.status === "playing" && this.currentPlayer.isBot) {
         this.triggerBotTurn();
       }
       return;
+    }
+
+    if (card.type === "Clone") {
+      // The Clone card is now at the top of the discard pile.
+      // The card it copies is right underneath it.
+      const prevCard = this.state.discardPile[this.state.discardPile.length - 2];
+      if (prevCard) {
+        this.logAction(`${player.name} menggunakan Clone untuk meniru aksi ${prevCard.type}!`);
+        card = { ...card, type: prevCard.type }; // Virtual mutation for switch logic
+      } else {
+        this.logAction(`Clone gagal karena tidak ada kartu di bawahnya.`);
+        if (this.state.status === "playing" && this.currentPlayer.isBot) {
+          this.triggerBotTurn();
+        }
+        return;
+      }
     }
 
     this.logAction(`${player.name} mengeksekusi ${card.type}!`);
@@ -576,6 +735,16 @@ export class GameStore {
         };
         break;
       }
+      case "ShareTheFuture": {
+        const peek = this.state.deck.slice(-3).reverse();
+        this.logAction(`Share The Future: 1. ${peek[0]?.name || '-'} | 2. ${peek[1]?.name || '-'} | 3. ${peek[2]?.name || '-'}`);
+        this.state.pendingAction = {
+          type: "ShareTheFuture",
+          cards: peek,
+          playerId,
+        };
+        break;
+      }
       case "AlterTheFuture": {
         const peek = this.state.deck.slice(-3).reverse();
         this.state.pendingAction = {
@@ -583,6 +752,46 @@ export class GameStore {
           cards: peek,
           playerId,
         };
+        break;
+      }
+      case "DigDeeper": {
+        const topCard = this.state.deck.slice(-1)[0];
+        if (topCard) {
+          this.state.pendingAction = {
+            type: "DigDeeper",
+            card: topCard,
+            playerId,
+          };
+        }
+        break;
+      }
+      case "Bury": {
+        const topCard = this.state.deck.pop();
+        if (topCard) {
+          this.state.pendingAction = {
+            type: "Bury",
+            card: topCard,
+            playerId,
+          };
+        }
+        break;
+      }
+      case "BarkingKitten": {
+        const victim = this.state.players.find((p) => p.isAlive && p.id !== playerId && p.hand.some((c) => c.type === 'BarkingKitten'));
+        if (victim) {
+           this.logAction(`${victim.name} juga memegang Barking Kitten! BARKING KITTEN MELEDAK di wajah ${victim.name}!`);
+           const barkingCard = victim.hand.find((c) => c.type === 'BarkingKitten')!;
+           victim.hand.splice(victim.hand.findIndex((c) => c.id === barkingCard.id), 1);
+           
+           // victim is out-of-turn, but handleExplosion will handle it.
+           this.handleExplosion(victim, barkingCard);
+        } else {
+           this.logAction(`${player.name} menyebarkan jebakan Barking Kitten!`);
+           player.deployedBarkingKitten = true;
+        }
+        if (this.state.status === "playing" && this.currentPlayer.isBot) {
+          this.triggerBotTurn();
+        }
         break;
       }
       case "Favor":
@@ -762,6 +971,7 @@ export class GameStore {
     reorderedCards?: Card[];
     garbageCardId?: string;
     index?: number;
+    keepCard?: boolean;
   }) {
     if (!this.state.pendingAction) return;
 
@@ -824,6 +1034,33 @@ export class GameStore {
           this.state.deck.push(newArrangement[i]);
         }
       }
+    } else if (action.type === "DigDeeper") {
+      const pIdx = this.state.players.findIndex((p) => p.id === pid);
+      if (pIdx !== -1) {
+        if (actionData?.keepCard) {
+          // Keep the top card (already popped in action.card)
+          this.state.players[pIdx].hand.push(action.card);
+          this.state.deck.pop(); // Remove it from deck since they kept it
+          this.logAction(`${this.state.players[pIdx].name} menggali dalam dan mengambil kartu teratas.`);
+          this.checkExplodingKittens(this.state.players[pIdx]);
+        } else {
+          // Put it back and draw the next one
+          const nextCard = this.state.deck[this.state.deck.length - 2];
+          if (nextCard) {
+            this.state.players[pIdx].hand.push(nextCard);
+            this.state.deck.splice(this.state.deck.length - 2, 1); // Remove the next card
+            this.logAction(`${this.state.players[pIdx].name} mengembalikan kartu teratas dan mengambil kartu di bawahnya.`);
+            this.checkExplodingKittens(this.state.players[pIdx]);
+          }
+        }
+        // Dig Deeper counts as a draw, so it ends the turn!
+        this.endCurrentTurn();
+      }
+    } else if (action.type === "Bury") {
+      // action.card was already popped in resolveInterruptionOffline
+      const insertIndex = actionData?.index ?? Math.floor(Math.random() * (this.state.deck.length + 1));
+      this.state.deck.splice(insertIndex, 0, action.card);
+      this.logAction(`Kartu telah dikubur (Bury) kembali ke dalam deck.`);
     }
   }
 
@@ -874,27 +1111,34 @@ export class GameStore {
   // ============================
 
   private handleExplosion(player: Player, kitten: Card) {
+    const isCurrentPlayer = player.id === this.currentPlayer.id;
     const defuseIndex = player.hand.findIndex((c) => c.type === "Defuse");
+    
     if (defuseIndex !== -1) {
       // Punya defuse, selamat
       const [defuse] = player.hand.splice(defuseIndex, 1);
       this.state.discardPile.push(defuse);
       this.logAction(`${player.name} menjinakkan bom!`);
 
-      if (player.isBot) {
-        // Bot otomatis menaruh di tempat acak
-        const randomPos = Math.floor(
-          Math.random() * (this.state.deck.length + 1),
-        );
-        this.state.deck.splice(randomPos, 0, kitten);
-        this.endCurrentTurn();
+      if (kitten.type === "BarkingKitten") {
+        this.state.discardPile.push(kitten); // BarkingKitten is discarded if defused
+        if (isCurrentPlayer) this.endCurrentTurn();
       } else {
-        // Player manual memilih
-        this.state.pendingAction = {
-          type: "Defuse",
-          playerId: player.id,
-          kitten: kitten,
-        };
+        if (player.isBot) {
+          // Bot otomatis menaruh di tempat acak
+          const randomPos = Math.floor(
+            Math.random() * (this.state.deck.length + 1),
+          );
+          this.state.deck.splice(randomPos, 0, kitten);
+          if (isCurrentPlayer) this.endCurrentTurn();
+        } else {
+          // Player manual memilih
+          this.state.pendingAction = {
+            type: "Defuse",
+            playerId: player.id,
+            kitten: kitten,
+          };
+        }
       }
     } else {
       // Meledak dan mati
@@ -903,14 +1147,24 @@ export class GameStore {
       player.isAlive = false;
       this.state.deadPlayerIds = this.state.deadPlayerIds || [];
       this.state.deadPlayerIds.push(player.id);
-      this.state.discardPile.push(kitten); // Buang kitten
-      // Buang semua kartunya
-      this.state.discardPile.push(...player.hand);
+      this.state.discardPile.push(kitten); // Buang kitten yang membunuh
+      
+      // Buang semua kartunya, KECUALI Exploding Kitten yang ada di tangan (karena Streaking)
+      const explodingInHand = player.hand.filter(c => c.type === "ExplodingKitten");
+      const otherCards = player.hand.filter(c => c.type !== "ExplodingKitten");
+      this.state.discardPile.push(...otherCards);
+      
+      for (const ek of explodingInHand) {
+        const randomPos = Math.floor(Math.random() * (this.state.deck.length + 1));
+        this.state.deck.splice(randomPos, 0, ek);
+        this.logAction(`1 Exploding Kitten rahasia kembali ke deck!`);
+      }
+      
       player.hand = [];
 
       this.checkWinCondition();
-      if (this.state.status === "playing") {
-        this.endCurrentTurn(); // Move to next player if dead
+      if (this.state.status === "playing" && isCurrentPlayer) {
+        this.endCurrentTurn(); // Move to next player if dead and it was their turn
       }
     }
   }

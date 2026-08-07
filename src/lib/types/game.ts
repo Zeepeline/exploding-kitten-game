@@ -25,7 +25,12 @@ export type CardType =
   | 'ImplodingKitten'
   | 'StreakingKitten'
   | 'CurseOfTheCatButt'
-  | 'Mark';
+  | 'Mark'
+  | 'Clone'
+  | 'ShareTheFuture'
+  | 'DigDeeper'
+  | 'Bury'
+  | 'BarkingKitten';
 
 export interface Card {
   id: string;
@@ -43,6 +48,7 @@ export interface Player {
   isAlive: boolean;
   isBot: boolean;
   isBlind?: boolean;
+  deployedBarkingKitten?: boolean;
 }
 
 export interface SeeTheFutureAction {
@@ -51,9 +57,27 @@ export interface SeeTheFutureAction {
   playerId: string;
 }
 
+export interface ShareTheFutureAction {
+  type: 'ShareTheFuture';
+  cards: Card[];
+  playerId: string;
+}
+
 export interface AlterTheFutureAction {
   type: 'AlterTheFuture';
   cards: Card[];
+  playerId: string;
+}
+
+export interface DigDeeperAction {
+  type: 'DigDeeper';
+  card: Card;
+  playerId: string;
+}
+
+export interface BuryAction {
+  type: 'Bury';
+  card: Card;
   playerId: string;
 }
 
@@ -75,7 +99,7 @@ export interface PlaceImplodingKittenAction {
   kitten: Card;
 }
 
-export type PendingAction = SeeTheFutureAction | AlterTheFutureAction | DefuseAction | GarbageCollectionAction | PlaceImplodingKittenAction;
+export type PendingAction = SeeTheFutureAction | ShareTheFutureAction | AlterTheFutureAction | DigDeeperAction | BuryAction | DefuseAction | GarbageCollectionAction | PlaceImplodingKittenAction;
 
 export interface InterruptionPending {
   cardIds: string[];
