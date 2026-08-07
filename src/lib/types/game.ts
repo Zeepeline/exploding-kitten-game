@@ -100,6 +100,7 @@ export interface GameState {
   actionLog: { id: number; message: string; timestamp: number } | null;
   lastDrawnCard?: Card | null;
   actionHistory: { id: number; message: string; timestamp: number }[];
+  deadPlayerIds?: string[];
 }
 
 export interface GameActions {

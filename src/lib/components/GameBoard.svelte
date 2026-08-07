@@ -11,6 +11,11 @@
   import PendingActionModal from './game/PendingActionModal.svelte';
   import PlayerControls from './game/PlayerControls.svelte';
   import PlayerHand from './game/PlayerHand.svelte';
+  import YourTurnBanner from './game/YourTurnBanner.svelte';
+
+  // Turn Banner State
+  let showYourTurnBanner = $state(false);
+  let previousTurnId = $state<string | null>(null);
 
   // Interaksi State
   let selectedCards = $state<string[]>([]);
@@ -45,6 +50,21 @@
           gameStore.state.lastDrawnCard = null;
         }, 1500);
       });
+    }
+  });
+
+  // Check Turn Change for Banner
+  $effect(() => {
+    const currentTurn = gameStore.currentPlayer.id;
+    if (currentTurn !== previousTurnId) {
+      if (currentTurn === gameStore.localPlayer.id) {
+        showYourTurnBanner = true;
+        audio.playHover(); // Play a sound when it's your turn
+        setTimeout(() => {
+          showYourTurnBanner = false;
+        }, 2000);
+      }
+      previousTurnId = currentTurn;
     }
   });
 
@@ -92,18 +112,18 @@
 
 <div class="h-screen w-screen bg-brand-light flex flex-col md:flex-row overflow-hidden relative">
   <!-- Detail Kartu Sidebar (Kiri) -->
-  <div class="hidden lg:flex w-[22rem] xl:w-[26rem] bg-brand-offwhite border-r-[6px] border-brand-dark flex-col h-screen shadow-[6px_0px_15px_rgba(0,0,0,0.1)] z-20 shrink-0 p-4 xl:p-6 items-center justify-start transition-all">
+  <div class="hidden lg:flex w-88 xl:w-104 bg-brand-offwhite border-r-[6px] border-brand-dark flex-col h-screen shadow-[6px_0px_15px_rgba(0,0,0,0.1)] z-20 shrink-0 p-4 xl:p-6 items-center justify-start transition-all">
     <div class="w-full bg-accent-blue border-b-4 border-brand-dark pb-2 mb-6">
       <h2 class="text-white font-extrabold text-2xl xl:text-3xl m-0 uppercase tracking-wide text-shadow-chunky text-center">Detail Kartu</h2>
     </div>
     {#if detailCard}
       <div class="flex flex-col items-center animate-in fade-in zoom-in duration-200 w-full px-2">
         <img src={getCardImage(detailCard.type)} class="w-72 xl:w-80 rounded-2xl border-4 xl:border-[6px] border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] xl:shadow-[6px_6px_0px_var(--color-brand-dark)] mb-6 xl:mb-8" alt={detailCard.type} />
-        <h3 class="text-2xl xl:text-4xl font-extrabold text-brand-dark text-center uppercase leading-tight mb-3 xl:mb-4 break-words w-full px-2">{detailCard.name || detailCard.type}</h3>
+        <h3 class="text-2xl xl:text-4xl font-extrabold text-brand-dark text-center uppercase leading-tight mb-3 xl:mb-4 wrap-break-word w-full px-2">{detailCard.name || detailCard.type}</h3>
         {#if detailCard.description}
           <div class="mt-2 w-full max-w-[90%] bg-white p-3 xl:p-4 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] relative">
-            <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-accent-yellow text-brand-dark font-black text-xs xl:text-sm px-3 py-0.5 rounded-full border-[3px] border-brand-dark rotate-[-2deg]">INFO KARTU</span>
-            <p class="text-center font-extrabold text-brand-gray text-base xl:text-lg break-words w-full mt-2 leading-snug">{detailCard.description}</p>
+            <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-accent-yellow text-brand-dark font-black text-xs xl:text-sm px-3 py-0.5 rounded-full border-[3px] border-brand-dark -rotate-2">INFO KARTU</span>
+            <p class="text-center font-extrabold text-brand-gray text-base xl:text-lg wrap-break-word w-full mt-2 leading-snug">{detailCard.description}</p>
           </div>
         {/if}
       </div>
@@ -255,11 +275,11 @@
           ✕
         </button>
         <img src={getCardImage(mobileDetailCard.type)} class="w-56 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] mb-6 mt-4" alt={mobileDetailCard.type} />
-        <h3 class="text-3xl font-extrabold text-brand-dark text-center uppercase leading-tight mb-3 break-words w-full px-2">{mobileDetailCard.name || mobileDetailCard.type}</h3>
+        <h3 class="text-3xl font-extrabold text-brand-dark text-center uppercase leading-tight mb-3 wrap-break-word w-full px-2">{mobileDetailCard.name || mobileDetailCard.type}</h3>
         {#if mobileDetailCard.description}
           <div class="mt-4 w-full bg-white p-4 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] relative">
-            <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-accent-yellow text-brand-dark font-black text-sm px-3 py-0.5 rounded-full border-[3px] border-brand-dark rotate-[-2deg]">INFO KARTU</span>
-            <p class="text-center font-extrabold text-brand-gray text-lg break-words w-full mt-1 leading-snug">{mobileDetailCard.description}</p>
+            <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-accent-yellow text-brand-dark font-black text-sm px-3 py-0.5 rounded-full border-[3px] border-brand-dark -rotate-2">INFO KARTU</span>
+            <p class="text-center font-extrabold text-brand-gray text-lg wrap-break-word w-full mt-1 leading-snug">{mobileDetailCard.description}</p>
           </div>
         {/if}
       </div>
@@ -277,4 +297,7 @@
       </div>
     </div>
   {/if}
+
+  <!-- Your Turn Banner -->
+  <YourTurnBanner show={showYourTurnBanner} />
 </div>

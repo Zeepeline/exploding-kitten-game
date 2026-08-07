@@ -1,6 +1,6 @@
 <script lang="ts">
   import blackCatImg from '$lib/assets/black_cat_transparent.png';
-  import { onMount, onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
 
   let catContainer: HTMLDivElement;
   let rotateX = $state(0);

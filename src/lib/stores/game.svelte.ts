@@ -27,6 +27,7 @@ export class GameStore {
     actionHistory: [],
     playDirection: 1,
     interruptionPending: null,
+    deadPlayerIds: [],
   });
 
   private logCounter = 0;
@@ -246,6 +247,7 @@ export class GameStore {
       Math.random() * this.state.players.length,
     );
 
+    this.state.deadPlayerIds = [];
     this.state.status = "playing";
 
     // Log aksi pertama
@@ -339,6 +341,8 @@ export class GameStore {
         audio.playExplosion();
         this.logAction(`${player.name} meledak (Imploding Kitten)!`);
         player.isAlive = false;
+        this.state.deadPlayerIds = this.state.deadPlayerIds || [];
+        this.state.deadPlayerIds.push(player.id);
         this.state.discardPile.push(card);
         this.state.discardPile.push(...player.hand);
         player.hand = [];
@@ -612,6 +616,8 @@ export class GameStore {
               audio.playExplosion();
               this.logAction(`${this.currentPlayer.name} meledak (Imploding Kitten)!`);
               this.currentPlayer.isAlive = false;
+              this.state.deadPlayerIds = this.state.deadPlayerIds || [];
+              this.state.deadPlayerIds.push(this.currentPlayer.id);
               this.state.discardPile.push(bottomCard);
               this.state.discardPile.push(...this.currentPlayer.hand);
               this.currentPlayer.hand = [];
@@ -861,6 +867,8 @@ export class GameStore {
       audio.playExplosion();
       this.logAction(`${player.name} meledak!`);
       player.isAlive = false;
+      this.state.deadPlayerIds = this.state.deadPlayerIds || [];
+      this.state.deadPlayerIds.push(player.id);
       this.state.discardPile.push(kitten); // Buang kitten
       // Buang semua kartunya
       this.state.discardPile.push(...player.hand);
