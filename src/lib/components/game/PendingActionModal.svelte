@@ -116,7 +116,7 @@
         <h2 class="text-3xl md:text-4xl font-extrabold text-accent-blue mb-2 uppercase -rotate-1 text-shadow-chunky">Dig Deeper</h2>
         <p class="text-lg md:text-xl font-bold text-brand-dark mb-6">Kartu teratas saat ini adalah:</p>
         <div class="flex justify-center mb-8">
-          <PlayingCard type={gameStore.state.pendingAction.card.type} class="w-40 md:w-56 rounded-xl border-[4px] border-brand-dark shadow-[6px_6px_0px_rgba(0,0,0,0.5)]" alt={gameStore.state.pendingAction.card.type} />
+          <PlayingCard type={gameStore.state.pendingAction.card.type} class="w-40 md:w-56 rounded-xl border-4 border-brand-dark shadow-[6px_6px_0px_rgba(0,0,0,0.5)]" alt={gameStore.state.pendingAction.card.type} />
         </div>
         <div class="flex flex-col gap-4">
           <Button variant="green" onclick={() => gameStore.resolvePendingAction({ keepCard: true })}>

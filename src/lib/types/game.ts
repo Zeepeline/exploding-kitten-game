@@ -49,6 +49,7 @@ export interface Player {
   isBot: boolean;
   isBlind?: boolean;
   deployedBarkingKitten?: boolean;
+  activeEmote?: { text: string; expiresAt: number };
 }
 
 export interface SeeTheFutureAction {

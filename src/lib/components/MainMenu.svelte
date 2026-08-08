@@ -90,9 +90,11 @@
   </div>
 
   <!-- Logo -->
-  <div class="absolute top-8 left-8 md:top-12 md:left-12 z-30 drop-shadow-xl" bind:this={logoEl}>
-    <h1 class="text-5xl md:text-7xl font-black text-brand-red uppercase text-shadow-chunky rotate-[-5deg] tracking-tighter leading-none">
-      Exploding<br/><span class="text-brand-dark">Kittens</span>
+  <div class="absolute top-8 left-8 md:top-12 md:left-12 z-30" bind:this={logoEl}>
+    <h1 class="text-[3.5rem] md:text-[5.5rem] font-black uppercase rotate-[-5deg] tracking-tighter leading-none"
+        style="-webkit-text-stroke: 4px #1c1c1c; paint-order: stroke fill; filter: drop-shadow(5px 5px 0px rgba(0,0,0,1));">
+      <span class="text-brand-red inline-block">EXPLODING</span><br/>
+      <span class="text-white inline-block">KITTENS</span>
     </h1>
   </div>
 

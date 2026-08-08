@@ -167,15 +167,15 @@
   <!-- OOB Sunburst & Pop-art Halftone Background -->
   <div class="bg-sunburst"></div>
   <div class="absolute inset-0 bg-halftone"></div>
-  <div class="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent z-10 opacity-70"></div>
+  <div class="absolute inset-0 bg-linear-to-t from-black/80 to-transparent z-10"></div>
   
   <!-- "WINNER" TITLE -->
   <div class="absolute top-8 md:top-16 left-1/2 -translate-x-1/2 z-30" in:fly={{ y: -80, duration: 1000, easing: elasticOut, delay: 200 }}>
     <h1 
-      class="text-[4rem] md:text-[8rem] font-black uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-br from-brand-red to-accent-red"
+      class="text-[4rem] md:text-[8rem] font-black uppercase tracking-tighter text-transparent bg-clip-text bg-linear-to-br from-brand-red to-accent-red"
       style="-webkit-text-stroke: 3px #1c1c1c; filter: drop-shadow(6px 6px 0px #1c1c1c);"
     >
-      WINNER
+      {winner ? 'WINNER' : 'SERI'}
     </h1>
   </div>
 
@@ -242,7 +242,7 @@
     <Button 
       variant="green"
       size="lg"
-      class="!px-8 md:!px-12 !text-2xl md:!text-3xl rotate-1 md:rotate-2" 
+      class="px-8! md:px-12! text-2xl! md:text-3xl! rotate-1 md:rotate-2" 
       onclick={() => location.reload()}
     >
       Main Lagi

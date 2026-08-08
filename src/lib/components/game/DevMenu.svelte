@@ -38,7 +38,7 @@
 </script>
 
 {#if isOpen}
-  <div class="fixed top-20 left-4 z-[9999] animate-in fade-in slide-in-from-top-2 duration-200 pointer-events-none">
+  <div class="fixed top-20 left-4 z-9999 animate-in fade-in slide-in-from-top-2 duration-200 pointer-events-none">
     <div 
       class="bg-black/90 border-2 border-green-500 rounded-lg w-72 shadow-[0_0_20px_rgba(34,197,94,0.3)] text-green-400 font-mono overflow-hidden pointer-events-auto"
     >

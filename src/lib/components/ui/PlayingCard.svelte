@@ -17,7 +17,7 @@
     onclick?: (e: MouseEvent) => void;
   } = $props();
 
-  const src = $derived(isBack ? '/cards/back.jpg' : type ? getCardImage(type) : '/cards/back.jpg');
+  const src = $derived(isBack ? '/cards/card_back.png' : type ? getCardImage(type) : '/cards/back.jpg');
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->

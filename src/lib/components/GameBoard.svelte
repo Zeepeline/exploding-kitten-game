@@ -15,6 +15,7 @@
   import PlayerHand from './game/PlayerHand.svelte';
   import YourTurnBanner from './game/YourTurnBanner.svelte';
   import InstructionsModal from './InstructionsModal.svelte';
+  import EmoteMenu from './game/EmoteMenu.svelte';
 
   // Turn Banner State
   let showYourTurnBanner = $state(false);
@@ -184,7 +185,8 @@
         </svg>
       </button>
 
-      <!-- Dev Menu Button -->
+      <!-- Dev Menu Button (Hidden for now) -->
+      <!--
       <button 
         class="w-10 h-10 md:w-12 md:h-12 bg-green-400 text-brand-dark font-black border-4 border-brand-dark rounded-full shadow-[4px_4px_0_var(--color-brand-dark)] text-xl md:text-2xl hover:scale-110 hover:bg-green-300 active:scale-95 active:shadow-none transition-all flex items-center justify-center cursor-pointer"
         onclick={() => isDevMenuOpen = true}
@@ -192,6 +194,12 @@
       >
         🐞
       </button>
+      -->
+    </div>
+
+    <!-- Quickchat / Emote Menu Button -->
+    <div class="absolute bottom-4 left-4 md:bottom-6 md:left-6 z-50">
+      <EmoteMenu />
     </div>
 
     <!-- Info Button -->
@@ -225,6 +233,7 @@
         <div class="flex flex-row gap-12 md:gap-24 justify-center items-center">
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
+          {#if gameStore.state.deck.length > 0}
           <div class="w-28 h-40 md:w-36 md:h-52 rounded-2xl relative flex flex-col justify-center items-center shadow-chunky-lg transition-all duration-200 border-chunky rotate-[-15deg] {gameStore.currentPlayer.id === gameStore.localPlayer.id ? 'bg-brand-red cursor-pointer pointer-events-auto hover:-translate-y-1 hover:shadow-chunky-xl active:translate-y-0.5 active:shadow-[4px_4px_0px_rgba(0,0,0,0.4)]' : 'bg-[#a32222] opacity-80 cursor-not-allowed pointer-events-auto'} {isShuffling ? 'shuffling-deck' : ''}"
             onmouseenter={() => gameStore.currentPlayer.id === gameStore.localPlayer.id && audio.playHover()}
             onclick={() => { 
@@ -254,6 +263,20 @@
             <span class="absolute -top-3 -right-3 md:-top-4 md:-right-4 bg-accent-yellow text-brand-dark w-8 h-8 md:w-9 md:h-9 flex items-center justify-center rounded-full font-extrabold text-base md:text-lg border-[3px] border-brand-dark z-10">{gameStore.state.deck.length}</span>
             <div class="absolute -bottom-7 md:-bottom-9 left-1/2 -translate-x-1/2 z-20 font-extrabold text-lg md:text-xl tracking-widest text-brand-dark bg-white py-1 px-3 md:px-4 border-[3px] border-brand-dark rounded-xl -rotate-2 whitespace-nowrap">DRAW</div>
           </div>
+          {:else}
+            <!-- Empty draw pile slot -->
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="w-28 h-40 md:w-36 md:h-52 rounded-2xl relative flex flex-col justify-center items-center shadow-inner transition-all duration-200 border-4 md:border-[6px] border-dashed border-brand-dark/50 bg-black/10 {gameStore.currentPlayer.id === gameStore.localPlayer.id ? 'cursor-pointer pointer-events-auto hover:bg-black/20' : 'opacity-50 cursor-not-allowed pointer-events-auto'}"
+              onclick={() => { 
+                if (gameStore.currentPlayer.id === gameStore.localPlayer.id) {
+                   gameStore.drawCard(gameStore.localPlayer.id);
+                }
+              }} 
+              title="Akhiri Giliran (Dek Habis)">
+              <span class="font-black text-brand-dark opacity-50 text-center text-sm md:text-base leading-tight">DEK HABIS<br><br>Akhiri<br>Giliran</span>
+            </div>
+          {/if}
           <!-- Discard pile (Top card) -->
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->

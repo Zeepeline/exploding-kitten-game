@@ -41,12 +41,8 @@
   }
 
   function goBack() {
-    if (typeof window !== 'undefined' && history.length > 1) {
-      history.back();
-    } else {
-      gameStore.state.status = 'menu';
-      gameStore.state.players = [];
-    }
+    gameStore.state.status = 'menu';
+    gameStore.state.players = [];
   }
 </script>
 
@@ -60,7 +56,11 @@
       >
         ← Kembali
       </button>
-      <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold text-brand-red uppercase leading-tight mb-4 text-shadow-chunky-lg tracking-tight -rotate-2 inline-block">EXPLODING<br><span class="text-accent-red">KITTENS</span></h1>
+      <h1 class="text-4xl sm:text-5xl md:text-6xl font-black uppercase leading-none mb-4 tracking-tighter -rotate-2 inline-block"
+          style="-webkit-text-stroke: 3px #1c1c1c; paint-order: stroke fill; filter: drop-shadow(4px 4px 0px rgba(0,0,0,1));">
+        <span class="text-brand-red">EXPLODING</span><br/>
+        <span class="text-white">KITTENS</span>
+      </h1>
       <br />
       <p class="text-lg md:text-xl text-brand-dark font-semibold bg-white inline-block py-2 px-4 border-[3px] border-brand-dark rounded-xl rotate-2">
         {isSolo ? 'Mode Solo (Lawan Bot)' : (isOnline ? `Mode Online (Room: ${gameStore.roomId})` : 'Mode Hotseat')}
@@ -99,7 +99,7 @@
           </Button>
         {/if}
         {#if !isOnline}
-          <Button variant="white" fullWidth={false} class={canAddHuman ? '' : 'flex-1 !bg-accent-yellow'} disabled={gameStore.state.players.length >= 5} onclick={handleAddBot}>
+          <Button variant="white" fullWidth={false} class={canAddHuman ? '' : 'flex-1 bg-accent-yellow!'} disabled={gameStore.state.players.length >= 5} onclick={handleAddBot}>
             + Bot
           </Button>
         {/if}

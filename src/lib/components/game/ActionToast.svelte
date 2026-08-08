@@ -27,7 +27,7 @@
     out:fade={{ duration: 300 }}
   >
     <!-- Chunky Card Design -->
-    <div class="bg-accent-yellow w-44 md:w-60 aspect-[2.5/3.5] rounded-2xl border-[5px] border-brand-dark shadow-[6px_6px_0px_#1C1C1C] flex flex-col items-center p-2.5 md:p-3.5 rotate-2">
+    <div class="bg-accent-yellow w-44 md:w-60 aspect-2.5/3.5 rounded-2xl border-[5px] border-brand-dark shadow-[6px_6px_0px_#1C1C1C] flex flex-col items-center p-2.5 md:p-3.5 rotate-2">
       <!-- Inner card area -->
       <div class="bg-brand-offwhite w-full h-full rounded-xl flex flex-col items-center justify-between p-3 text-center border-[3px] border-brand-dark relative overflow-hidden">
         

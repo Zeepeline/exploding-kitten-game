@@ -45,7 +45,7 @@
     <!-- Name badge (Top) -->
     <div class="mb-2 bg-white px-2.5 py-0.5 md:px-3 md:py-1 rounded-lg border-2 border-brand-dark shadow-[2px_2px_0px_rgba(0,0,0,0.3)] max-w-24 md:max-w-32 z-10 relative">
       {#if p.deployedBarkingKitten}
-        <div class="absolute -top-3 -right-3 bg-brand-red text-white text-[10px] p-1 rounded-full border-[2px] border-brand-dark animate-bounce shadow-sm z-20" title="Barking Kitten Deployed!">
+        <div class="absolute -top-3 -right-3 bg-brand-red text-white text-[10px] p-1 rounded-full border-2 border-brand-dark animate-bounce shadow-sm z-20" title="Barking Kitten Deployed!">
           🐶
         </div>
       {/if}
@@ -58,12 +58,20 @@
     <div class="relative w-20 h-20 md:w-26 md:h-26 flex items-center justify-center">
       <!-- Glowing Highlight for current turn -->
       {#if gameStore.currentPlayer.id === p.id}
-        <div class="absolute inset-[-10px] md:inset-[-15px] bg-[#facc15] rounded-full blur-[10px] animate-glow-fade z-0 pointer-events-none"></div>
+        <div class="absolute -inset-2.5 md:-inset-3.75 bg-[#facc15] rounded-full blur-[10px] animate-glow-fade z-0 pointer-events-none"></div>
       {/if}
       
       <!-- Avatar circle -->
       <Avatar player={p} class="w-20 h-20 md:w-26 md:h-26 border-[3px] md:border-4 {selectedTargetId === p.id ? 'ring-4 ring-accent-red ring-offset-2 ring-offset-transparent scale-105' : ''}" />
       
+      {#if p.activeEmote}
+        <div class="absolute -top-8 -right-8 md:-top-12 md:-right-12 z-50 animate-in fade-in zoom-in slide-in-from-bottom-2 duration-300 pointer-events-none">
+          <div class="bg-white border-[3px] border-brand-dark px-2 md:px-3 py-1 md:py-1.5 rounded-2xl rounded-bl-sm shadow-[2px_2px_0px_var(--color-brand-dark)] md:shadow-[3px_3px_0px_var(--color-brand-dark)]">
+            <span class="font-black text-brand-dark text-xs md:text-sm whitespace-nowrap">{p.activeEmote.text}</span>
+          </div>
+        </div>
+      {/if}
+
       {#if !p.isAlive}
         <div class="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center z-15">
           <span class="text-2xl md:text-3xl">💀</span>

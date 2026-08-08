@@ -67,7 +67,7 @@
     {isOpen} 
     onclose={handleClose} 
     backdropClass="bg-black/60 backdrop-blur-sm"
-    class="!bg-[#F9F9F9] max-w-4xl w-full max-h-[90vh] shadow-chunky-xl !p-0"
+    class="bg-[#F9F9F9]! max-w-4xl w-full max-h-[90vh] shadow-chunky-xl p-0!"
   >
       
       <!-- Header -->

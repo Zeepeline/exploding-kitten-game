@@ -375,6 +375,7 @@ export class GameStore {
     if (this.currentPlayer.isBot) {
       this.triggerBotTurn();
     }
+    this.startBotChatter();
   }
 
   // ============================
@@ -441,8 +442,14 @@ export class GameStore {
     const player = this.state.players.find((p) => p.id === playerId);
     if (!player) return;
 
+    if (this.state.deck.length === 0) {
+      this.logAction(`${player.name} mengakhiri giliran karena dek habis.`);
+      this.endCurrentTurn();
+      return; 
+    }
+
     const card = this.state.deck.pop();
-    if (!card) return; // Deck habis (seharusnya tidak terjadi di aturan standar)
+    if (!card) return;
 
     this.logAction(`${player.name} menarik kartu.`);
 
@@ -808,6 +815,10 @@ export class GameStore {
             (p) => p.id === targetId,
           );
           if (targetIdx !== -1) {
+            const target = this.state.players[targetIdx];
+            if (target.isBot) {
+              this.sendEmote(target.id, "TIDAAAK!");
+            }
             this.state.currentPlayerIndex = targetIdx;
             this.state.currentTurnRemaining = 2;
             this.checkWinCondition();
@@ -1102,6 +1113,11 @@ export class GameStore {
       this.logAction(
         `${player.name} mencuri kartu ${stolenCard.name} dari ${target.name}!`,
       );
+      if (target.isBot) {
+        this.sendEmote(target.id, "AMPUN BANG!");
+      } else if (player.isBot) {
+        this.sendEmote(player.id, "MANTAP!");
+      }
       this.checkExplodingKittens(player);
     }
   }
@@ -1119,6 +1135,9 @@ export class GameStore {
       const [defuse] = player.hand.splice(defuseIndex, 1);
       this.state.discardPile.push(defuse);
       this.logAction(`${player.name} menjinakkan bom!`);
+      if (player.isBot) {
+        this.sendEmote(player.id, "FIUH! SELAMAT!");
+      }
 
       if (kitten.type === "BarkingKitten") {
         this.state.discardPile.push(kitten); // BarkingKitten is discarded if defused
@@ -1144,6 +1163,16 @@ export class GameStore {
       // Meledak dan mati
       audio.playExplosion();
       this.logAction(`${player.name} meledak!`);
+      if (player.isBot) {
+        this.sendEmote(player.id, "TIDAAAK! AKU MELEDAK!");
+      } else {
+        // Bot menertawakan pemain yang mati
+        this.state.players.forEach(p => {
+          if (p.isBot && p.isAlive && p.id !== player.id && Math.random() > 0.3) {
+            setTimeout(() => this.sendEmote(p.id, "HAHAHA!"), Math.random() * 1000);
+          }
+        });
+      }
       player.isAlive = false;
       this.state.deadPlayerIds = this.state.deadPlayerIds || [];
       this.state.deadPlayerIds.push(player.id);
@@ -1179,12 +1208,49 @@ export class GameStore {
 
     if (this.state.currentTurnRemaining <= 0) {
       this.moveToNextPlayer();
-    } else {
-      // Masih ada giliran (akibat Attack)
+    }
+
+    if (this.state.status === "playing") {
+      if (this.checkDeadlock()) {
+         this.logAction("DEADLOCK! Tidak ada pemain yang bisa bergerak. Permainan seri!");
+         this.state.status = "finished";
+         this.state.winner = null;
+         return;
+      }
+      
+      // Jika masih ada giliran atau sudah ganti ke bot
       if (this.currentPlayer.isBot) {
         this.triggerBotTurn();
       }
     }
+  }
+
+  private checkDeadlock(): boolean {
+    if (this.state.deck.length > 0) return false;
+
+    const actionCards = [
+      "Attack", "TargetedAttack", "PersonalAttack", "Skip", "SuperSkip", "Reverse",
+      "Shuffle", "Favor", "SeeTheFuture", "AlterTheFuture", "CatomicBomb",
+      "GarbageCollection", "SwapTopAndBottom", "DrawFromTheBottom",
+      "BarkingKitten", "Mark", "CurseOfTheCatButt"
+    ];
+
+    for (const p of this.state.players) {
+      if (!p.isAlive) continue;
+      
+      // Ada kartu aksi?
+      if (p.hand.some(c => actionCards.includes(c.type))) return false;
+
+      // Ada pasang kartu? (untuk mencuri)
+      const counts: Record<string, number> = {};
+      for (const c of p.hand) {
+        if (["ExplodingKitten", "ImplodingKitten", "StreakingKitten"].includes(c.type)) continue;
+        counts[c.type] = (counts[c.type] || 0) + 1;
+        if (counts[c.type] >= 2) return false; // Found a pair
+      }
+    }
+    
+    return true; // Deadlock
   }
 
   forceSkipTurn() {
@@ -1263,6 +1329,67 @@ export class GameStore {
     if (alivePlayers.length === 1) {
       this.state.status = "finished";
       this.state.winner = alivePlayers[0];
+    }
+  }
+
+  // ============================
+  // QUICKCHAT / EMOTE LOGIC
+  // ============================
+  
+  private chatterInterval: ReturnType<typeof setInterval> | null = null;
+  private readonly botChatterMsgs = [
+    "HAHAHA!", "HMM...", "EZ!", "PANIK GA?", "SABAR DULU!", "GGWP!", "HOKI DOANG!", "GA TAKUT!", "UPS!"
+  ];
+
+  startBotChatter() {
+    this.stopBotChatter();
+    this.chatterInterval = setInterval(() => {
+      if (this.state.status !== "playing") {
+         this.stopBotChatter();
+         return;
+      }
+      const aliveBots = this.state.players.filter(p => p.isAlive && p.isBot);
+      if (aliveBots.length === 0) return;
+      
+      // 30% chance every 8 seconds
+      if (Math.random() < 0.3) {
+        const randomBot = aliveBots[Math.floor(Math.random() * aliveBots.length)];
+        if (!randomBot.activeEmote) {
+           const randomMsg = this.botChatterMsgs[Math.floor(Math.random() * this.botChatterMsgs.length)];
+           this.sendEmote(randomBot.id, randomMsg);
+        }
+      }
+    }, 8000);
+  }
+
+  stopBotChatter() {
+    if (this.chatterInterval) {
+      clearInterval(this.chatterInterval);
+      this.chatterInterval = null;
+    }
+  }
+
+  sendEmote(playerId: string, text: string) {
+    if (this.state.gameMode === "online") {
+      this.socket?.send(
+        JSON.stringify({
+          type: "SEND_EMOTE",
+          playerId,
+          actionData: { text },
+        }),
+      );
+    }
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (player) {
+      // Set the emote text and expiration
+      player.activeEmote = { text, expiresAt: Date.now() + 3000 };
+      
+      // Clear after 3 seconds
+      setTimeout(() => {
+        if (player.activeEmote?.text === text) {
+          player.activeEmote = undefined;
+        }
+      }, 3000);
     }
   }
 
@@ -1394,6 +1521,19 @@ export class GameStore {
           const cardToPlay =
             actionableCards[Math.floor(Math.random() * actionableCards.length)];
 
+          // Bot emotes based on card played
+          if (["Attack", "TargetedAttack", "PersonalAttack", "CatomicBomb"].includes(cardToPlay.type)) {
+             this.sendEmote(this.currentPlayer.id, "RASAKAN INI!");
+          } else if (["SeeTheFuture", "AlterTheFuture"].includes(cardToPlay.type)) {
+             this.sendEmote(this.currentPlayer.id, "HMM...");
+          } else if (cardToPlay.type === "Favor") {
+             this.sendEmote(this.currentPlayer.id, "MINTA DONG!");
+          } else if (cardToPlay.type === "Skip" || cardToPlay.type === "SuperSkip") {
+             this.sendEmote(this.currentPlayer.id, "BYE!");
+          } else if (cardToPlay.type === "Shuffle") {
+             this.sendEmote(this.currentPlayer.id, "KARTU BUSUK!");
+          }
+
           let targetId: string | undefined = undefined;
           if (
             cardToPlay.type === "Favor" ||
@@ -1451,6 +1591,10 @@ export class GameStore {
       }
 
       // Jika tidak main kartu (atau gagal main), akhiri dengan mengambil kartu
+      if (Math.random() > 0.7) {
+        const randomEmotes = ["EZ!", "SABAR DULU!", "HMM...", "GA TAKUT!"];
+        this.sendEmote(this.currentPlayer.id, randomEmotes[Math.floor(Math.random() * randomEmotes.length)]);
+      }
       this.drawCard(this.currentPlayer.id);
     }, 2500); // 2.5 detik
   }
