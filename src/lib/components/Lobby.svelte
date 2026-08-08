@@ -1,5 +1,7 @@
 <script lang="ts">
   import { gameStore } from '$lib/stores/game.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import Avatar from '$lib/components/ui/Avatar.svelte';
   import type { Player } from '$lib/types/game';
   
   let newPlayerName = $state('');
@@ -74,9 +76,7 @@
         {:else}
           {#each gameStore.state.players as player (player.id)}
             <div class="flex items-center gap-3 bg-brand-red text-white py-2 px-4 rounded-xl border-[3px] border-brand-dark shadow-[3px_3px_0px_rgba(0,0,0,0.3)] hover:scale-105 transition-transform">
-              <div class="bg-white w-10 h-10 flex items-center justify-center rounded-full border-2 border-brand-dark overflow-hidden shadow-[2px_2px_0px_rgba(0,0,0,0.5)]">
-                <img src={!player.isBot ? '/avatars/bot_5.svg' : `/avatars/bot_${(gameStore.state.players.filter(p => p.isBot).findIndex(p => p.id === player.id) % 10) + 1}.svg`} alt="Avatar" class="w-full h-full object-cover" />
-              </div>
+              <Avatar player={player} class="w-10 h-10 border-2" />
               <span class="font-bold text-lg">{player.name} {player.isBot ? '(Bot)' : ''}</span>
             </div>
           {/each}
@@ -94,24 +94,20 @@
             class="flex-1 p-4 rounded-xl border-chunky bg-white text-brand-dark text-lg font-bold transition-all focus:outline-none focus:scale-[1.02] focus:shadow-chunky"
             onkeydown={(e) => e.key === 'Enter' && handleAddPlayer()}
           />
-          <button class="border-chunky rounded-xl py-3 px-6 font-extrabold text-lg transition-all uppercase shadow-chunky hover:-translate-y-1 hover:-translate-x-1 hover:shadow-chunky-hover active:translate-y-1 active:translate-x-1 active:shadow-none bg-accent-green text-white disabled:opacity-50 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:shadow-none disabled:transform-none sm:w-auto w-full" onclick={handleAddPlayer} disabled={!newPlayerName.trim()}>
+          <Button variant="green" fullWidth={false} disabled={!newPlayerName.trim()} onclick={handleAddPlayer}>
             + Tambah
-          </button>
+          </Button>
         {/if}
         {#if !isOnline}
-          <button class="border-chunky rounded-xl py-3 px-6 font-extrabold text-lg transition-all uppercase shadow-chunky hover:-translate-y-1 hover:-translate-x-1 hover:shadow-chunky-hover active:translate-y-1 active:translate-x-1 active:shadow-none bg-white text-brand-dark disabled:opacity-50 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:shadow-none disabled:transform-none sm:w-auto w-full {canAddHuman ? '' : 'flex-1 bg-accent-yellow'}" onclick={handleAddBot} disabled={gameStore.state.players.length >= 5}>
+          <Button variant="white" fullWidth={false} class={canAddHuman ? '' : 'flex-1 !bg-accent-yellow'} disabled={gameStore.state.players.length >= 5} onclick={handleAddBot}>
             + Bot
-          </button>
+          </Button>
         {/if}
       </div>
 
-      <button 
-        class="border-chunky rounded-xl p-5 font-extrabold text-2xl tracking-wide uppercase shadow-chunky hover:-translate-y-1 hover:-translate-x-1 hover:shadow-chunky-hover active:translate-y-1 active:translate-x-1 active:shadow-none w-full bg-accent-red text-white drop-shadow-[2px_2px_0px_rgba(0,0,0,0.3)] disabled:opacity-50 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:shadow-none disabled:transform-none" 
-        onclick={handleStartGame} 
-        disabled={gameStore.state.players.length < 2}
-      >
+      <Button variant="red" size="lg" disabled={gameStore.state.players.length < 2} onclick={handleStartGame}>
         START GAME
-      </button>
+      </Button>
     </div>
   </div>
 </div>

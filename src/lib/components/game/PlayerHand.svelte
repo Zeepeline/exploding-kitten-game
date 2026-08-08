@@ -1,7 +1,7 @@
 <script lang="ts">
   import { gameStore } from '$lib/stores/game.svelte';
+  import PlayingCard from '$lib/components/ui/PlayingCard.svelte';
   import type { Card } from '$lib/types/game';
-  import { getCardImage } from '$lib/utils/card';
 
   let { 
     selectedCards = $bindable([]),
@@ -121,8 +121,9 @@
       oncontextmenu={(e) => { e.preventDefault(); handlePointerUp(); }}
     >
       <div class="relative w-full">
-        <img 
-          src={gameStore.localPlayer.isBlind && !card.isMarked ? '/cards/back.jpg' : getCardImage(card.type)} 
+        <PlayingCard 
+          type={gameStore.localPlayer.isBlind && !card.isMarked ? undefined : card.type}
+          isBack={gameStore.localPlayer.isBlind && !card.isMarked}
           class="w-full rounded-lg md:rounded-xl border-[3px] md:border-4 {isSelected ? 'border-accent-yellow shadow-[0_0_15px_rgba(252,211,77,0.8)]' : card.isMarked ? 'border-brand-red shadow-[0_0_20px_rgba(255,0,0,0.8)]' : 'border-brand-dark shadow-[2px_2px_0px_var(--color-brand-dark)] md:shadow-[4px_4px_0px_var(--color-brand-dark)]'} pointer-events-none transition-colors" 
           alt={gameStore.localPlayer.isBlind && !card.isMarked ? 'Hidden Card' : card.type} 
         />

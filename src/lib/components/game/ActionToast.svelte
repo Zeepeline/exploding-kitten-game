@@ -1,7 +1,7 @@
 <script lang="ts">
   import { gameStore } from '$lib/stores/game.svelte';
-  import { fade, fly } from 'svelte/transition';
   import { untrack } from 'svelte';
+  import { fade, fly } from 'svelte/transition';
 
   let currentAction = $state<{ id: string | number, message: string, timestamp: number } | null>(null);
   let timeoutId: ReturnType<typeof setTimeout>;
@@ -22,7 +22,7 @@
 
 {#if currentAction}
   <div 
-    class="fixed right-6 top-24 md:right-10 md:top-28 z-200 pointer-events-none"
+    class="fixed right-6 top-50 md:right-10 md:top-88 z-200 pointer-events-none"
     in:fly={{ x: 120, y: -20, duration: 500, delay: 100 }}
     out:fade={{ duration: 300 }}
   >
@@ -38,7 +38,7 @@
 
         <!-- Message Body -->
         <div class="flex-1 flex items-center justify-center my-2">
-          <p class="font-black text-brand-dark text-xs md:text-sm uppercase tracking-tight leading-snug wrap-break-word">
+          <p class="font-black text-brand-dark text-xs md:text-sm tracking-tight leading-snug wrap-break-word">
             {currentAction.message}
           </p>
         </div>

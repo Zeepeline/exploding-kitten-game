@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { gameStore } from '$lib/stores/game.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
 
   let progress = $state(100);
   let animationFrame: number;
@@ -44,7 +45,7 @@
 </script>
 
 {#if gameStore.state.interruptionPending}
-  <div class="absolute top-4 right-4 md:top-6 md:right-6 w-[85%] max-w-55 md:w-56 z-100 pointer-events-none flex flex-col justify-start">
+  <div class="absolute top-full mt-8 md:mt-12 w-full min-w-[200px] max-w-xs z-100 pointer-events-none flex flex-col justify-center items-center">
     <div class="bg-brand-offwhite w-full rounded-xl border-[3px] border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] p-2 md:p-3 text-center transform transition-all duration-300 relative overflow-hidden pointer-events-auto">
       
       <!-- Progress Bar Background -->
@@ -70,13 +71,15 @@
           </p>
         {/if}
 
-        <button 
-          class="w-full py-1.5 mt-1.5 text-sm md:text-base font-black rounded-md border-2 border-brand-dark transition-all transform {hasNope ? 'bg-accent-red text-white shadow-[2px_2px_0px_rgba(0,0,0,0.5)] hover:-translate-y-0.5 hover:shadow-[3px_3px_0px_rgba(0,0,0,0.5)] active:translate-y-0.5 active:shadow-none cursor-pointer' : 'bg-gray-300 text-gray-500 opacity-50 cursor-not-allowed'}"
+        <Button 
+          variant="red"
+          size="sm"
+          class="mt-2"
           disabled={!hasNope}
           onclick={throwNope}
         >
           {isNoped ? 'YUP! (NOPE)' : 'NOPE!'}
-        </button>
+        </Button>
       </div>
     </div>
   </div>

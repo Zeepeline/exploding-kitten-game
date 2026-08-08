@@ -1,5 +1,6 @@
 <script lang="ts">
   import { audio } from '$lib/utils/audio';
+  import Modal from '$lib/components/ui/Modal.svelte';
 
   let { isOpen, onClose } = $props<{
     isOpen: boolean;
@@ -62,17 +63,12 @@
   }
 </script>
 
-{#if isOpen}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div 
-    class="fixed inset-0 z-100 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-    onclick={handleClose}
+  <Modal 
+    {isOpen} 
+    onclose={handleClose} 
+    backdropClass="bg-black/60 backdrop-blur-sm"
+    class="!bg-[#F9F9F9] max-w-4xl w-full max-h-[90vh] shadow-chunky-xl !p-0"
   >
-    <div 
-      class="bg-[#F9F9F9] border-chunky-lg rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-chunky-xl relative"
-      onclick={(e) => e.stopPropagation()}
-    >
       
       <!-- Header -->
       <div class="bg-brand-red border-b-4 border-brand-dark p-6 rounded-t-[1.3rem] relative flex items-center">
@@ -200,9 +196,7 @@
         {/if}
 
       </div>
-    </div>
-  </div>
-{/if}
+  </Modal>
 
 <style>
   .custom-scrollbar::-webkit-scrollbar {

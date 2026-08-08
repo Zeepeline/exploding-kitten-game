@@ -6,6 +6,7 @@
   import { elasticOut } from 'svelte/easing';
   import { fade, fly } from 'svelte/transition';
   import AnimatedCat from '../AnimatedCat.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
 
   onMount(() => {
     // Fireworks effect!
@@ -238,12 +239,14 @@
 
   <!-- Main Lagi Button -->
   <div class="absolute bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:bottom-8 md:right-8 z-30 w-[90%] md:w-auto flex justify-center" in:fade={{ delay: 1500, duration: 500 }}>
-    <button 
-      class="w-full md:w-auto px-8 md:px-12 py-3 md:py-4 bg-accent-green text-white font-extrabold text-2xl md:text-3xl uppercase border-chunky rounded-2xl shadow-chunky hover:-translate-y-1 hover:shadow-chunky-hover active:translate-y-1 active:shadow-none transition-all rotate-1 md:rotate-2" 
+    <Button 
+      variant="green"
+      size="lg"
+      class="!px-8 md:!px-12 !text-2xl md:!text-3xl rotate-1 md:rotate-2" 
       onclick={() => location.reload()}
     >
       Main Lagi
-    </button>
+    </Button>
   </div>
 
 </div>

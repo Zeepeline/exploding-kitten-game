@@ -1,7 +1,8 @@
 <script lang="ts">
   import { gameStore } from '$lib/stores/game.svelte';
   import type { Player } from '$lib/types/game';
-  import { getCardImage } from '$lib/utils/card';
+  import PlayingCard from '$lib/components/ui/PlayingCard.svelte';
+  import Avatar from '$lib/components/ui/Avatar.svelte';
 
   let {
     needsTarget = false,
@@ -13,34 +14,12 @@
     onSelectTarget?: (id: string) => void;
   }>();
 
-  // Avatar images for bots and player
-  const botAvatars = [
-    '/avatars/bot_1.svg',
-    '/avatars/bot_2.svg',
-    '/avatars/bot_3.svg',
-    '/avatars/bot_4.svg',
-    '/avatars/bot_5.svg',
-    '/avatars/bot_6.svg',
-    '/avatars/bot_7.svg',
-    '/avatars/bot_8.svg',
-    '/avatars/bot_9.svg',
-    '/avatars/bot_10.svg',
-  ];
-
-  function getPlayerAvatar(player: Player): string {
-    if (!player.isBot) return '/avatars/bot_5.svg';
-    // Assign bot avatars based on their order among bots
-    const botPlayers = gameStore.state.players.filter((p: Player) => p.isBot);
-    const botIdx = botPlayers.findIndex((p: Player) => p.id === player.id);
-    return botAvatars[botIdx % botAvatars.length];
-  }
 
   // Compute opponent positions around the table
   let opponents = $derived(gameStore.state.players.filter((p: Player) => p.id !== gameStore.localPlayer.id));
 </script>
 
 {#each opponents as p, i (p.id)}
-  {@const avatarSrc = getPlayerAvatar(p)}
   {@const centerIndex = (opponents.length - 1) / 2}
   {@const offset = i - centerIndex}
   {@const rotation = offset * 8}
@@ -83,9 +62,7 @@
       {/if}
       
       <!-- Avatar circle -->
-      <div class="w-20 h-20 md:w-26 md:h-26 rounded-full border-[3px] md:border-4 border-brand-dark shadow-[3px_3px_0px_rgba(0,0,0,0.5)] overflow-hidden bg-white z-10 relative {selectedTargetId === p.id ? 'ring-4 ring-accent-red ring-offset-2 ring-offset-transparent scale-105' : ''}">
-        <img src={avatarSrc} alt={p.name} class="w-full h-full object-cover" />
-      </div>
+      <Avatar player={p} class="w-20 h-20 md:w-26 md:h-26 border-[3px] md:border-4 {selectedTargetId === p.id ? 'ring-4 ring-accent-red ring-offset-2 ring-offset-transparent scale-105' : ''}" />
       
       {#if !p.isAlive}
         <div class="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center z-15">
@@ -105,10 +82,10 @@
               style="transform: translateX(-50%) translateX({fanX}px) rotate({fanAngle}deg); transform-origin: bottom center;"
             >
               {#if card.isMarked}
-                <img src={getCardImage(card.type)} class="w-full h-full object-cover rounded-[1px]" alt={card.type} />
+                <PlayingCard type={card.type} class="w-full h-full object-cover rounded-[1px]" alt={card.type} />
                 <div class="absolute -top-2 -right-2 bg-brand-red text-white text-[5px] md:text-[6px] font-black px-1 rounded-full border border-white rotate-12">MARKED</div>
               {:else}
-                <img src="/cards/card_back.png" class="w-full h-full object-cover" alt="Card Back" />
+                <PlayingCard isBack={true} class="w-full h-full object-cover" alt="Card Back" />
               {/if}
             </div>
           {/each}

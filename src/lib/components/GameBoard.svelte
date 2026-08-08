@@ -1,11 +1,13 @@
 <script lang="ts">
   import { gameStore } from '$lib/stores/game.svelte';
   import { audio } from '$lib/utils/audio';
-  import { getCardImage } from '$lib/utils/card';
+  import PlayingCard from '$lib/components/ui/PlayingCard.svelte';
+  import Modal from '$lib/components/ui/Modal.svelte';
   import { untrack } from 'svelte';
   import { fade, fly } from 'svelte/transition';
 // Import Child Components
   import ActionToast from './game/ActionToast.svelte';
+  import DevMenu from './game/DevMenu.svelte';
   import InterruptionWindow from './game/InterruptionWindow.svelte';
   import OpponentsList from './game/OpponentsList.svelte';
   import PendingActionModal from './game/PendingActionModal.svelte';
@@ -13,7 +15,6 @@
   import PlayerHand from './game/PlayerHand.svelte';
   import YourTurnBanner from './game/YourTurnBanner.svelte';
   import InstructionsModal from './InstructionsModal.svelte';
-  import DevMenu from './game/DevMenu.svelte';
 
   // Turn Banner State
   let showYourTurnBanner = $state(false);
@@ -149,7 +150,7 @@
     </div>
     {#if detailCard}
       <div class="flex flex-col items-center animate-in fade-in zoom-in duration-200 w-full px-2">
-        <img src={getCardImage(detailCard.type)} class="w-72 xl:w-80 rounded-2xl border-4 xl:border-[6px] border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] xl:shadow-[6px_6px_0px_var(--color-brand-dark)] mb-6 xl:mb-8" alt={detailCard.type} />
+        <PlayingCard type={detailCard.type} class="w-72 xl:w-80 rounded-2xl border-4 xl:border-[6px] border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] xl:shadow-[6px_6px_0px_var(--color-brand-dark)] mb-6 xl:mb-8" alt={detailCard.type} />
         <h3 class="text-2xl xl:text-4xl font-extrabold text-brand-dark text-center uppercase leading-tight mb-3 xl:mb-4 wrap-break-word w-full px-2">{detailCard.name || detailCard.type}</h3>
         {#if detailCard.description}
           <div class="mt-2 w-full max-w-[90%] bg-white p-3 xl:p-4 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] relative">
@@ -202,22 +203,6 @@
       i
     </button>
 
-    <!-- Mobile History Log (visible below lg) -->
-    <div class="lg:hidden h-24 mb-3 bg-brand-offwhite border-[3px] border-brand-dark rounded-xl shadow-[4px_4px_0px_var(--color-brand-dark)] overflow-y-auto p-2 flex flex-col gap-2 shrink-0">
-      {#if gameStore.state.actionHistory.length === 0}
-        <div class="flex h-full items-center justify-center">
-          <p class="text-brand-gray font-bold text-xs italic m-0">Belum ada aksi.</p>
-        </div>
-      {:else}
-        {#each gameStore.state.actionHistory.slice().reverse() as log (log.id)}
-          <div class="flex justify-between items-center bg-white p-1.5 px-3 rounded-lg border-2 border-brand-dark">
-            <span class="font-bold text-xs md:text-sm text-brand-dark">{log.message}</span>
-            <span class="text-[10px] text-brand-gray font-semibold ml-2">{new Date(log.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
-          </div>
-        {/each}
-      {/if}
-    </div>
-
 
     <!-- OPPONENTS AREA (Outside Table) -->
     <div class="flex flex-row justify-around w-full px-4 md:px-12 mb-4 z-10 shrink-0">
@@ -234,10 +219,9 @@
       <!-- Info button moved to Main Game Area -->
 
 
-      <InterruptionWindow />
 
       <!-- Center Table: Draw & Discard Piles -->
-      <div class="absolute top-[55%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none">
+      <div class="absolute top-[55%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none flex flex-col items-center">
         <div class="flex flex-row gap-12 md:gap-24 justify-center items-center">
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -250,13 +234,13 @@
             title="Ambil Kartu (Akhiri Giliran)">
             
             {#if isShuffling}
-              <div class="absolute inset-[-80px] z-50 flex items-center justify-center pointer-events-none overflow-visible">
+              <div class="absolute -inset-20 z-50 flex items-center justify-center pointer-events-none overflow-visible">
                 <!-- Smoke puff 1 -->
                 <div class="absolute w-40 h-40 bg-white/95 rounded-full blur-xl animate-ping" style="animation-duration: 0.4s;"></div>
                 <!-- Smoke puff 2 -->
                 <div class="absolute w-56 h-56 bg-gray-200/90 rounded-full blur-2xl animate-pulse"></div>
                 <!-- Action lines / Spin -->
-                <div class="absolute w-64 h-64 border-[16px] border-transparent border-t-white border-b-gray-300 rounded-full animate-spin" style="animation-duration: 0.15s;"></div>
+                <div class="absolute w-64 h-64 border-16 border-transparent border-t-white border-b-gray-300 rounded-full animate-spin" style="animation-duration: 0.15s;"></div>
                 <!-- Emojis -->
                 <div class="absolute text-5xl animate-bounce" style="transform: translate(-40px, -30px); animation-duration: 0.2s;">💨</div>
                 <div class="absolute text-6xl animate-bounce" style="animation-delay: 0.1s; transform: translate(40px, 20px); animation-duration: 0.2s;">💨</div>
@@ -284,11 +268,9 @@
           >
             {#if gameStore.state.discardPile.length > 0}
               {@const topCard = gameStore.state.discardPile[gameStore.state.discardPile.length - 1]}
-              <!-- svelte-ignore a11y_click_events_have_key_events -->
-              <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-              <img 
-                src={getCardImage(topCard.type)} 
-                class="absolute w-28 h-40 md:w-36 md:h-52 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] pointer-events-auto cursor-pointer hover:-translate-y-1 hover:shadow-[6px_6px_0px_var(--color-brand-dark)] rotate-[15deg] transition-all {selectedCards.length > 0 ? 'ring-[6px] ring-accent-green ring-offset-2 ring-offset-transparent scale-105' : ''}" 
+              <PlayingCard 
+                type={topCard.type} 
+                class="absolute w-28 h-40 md:w-36 md:h-52 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] pointer-events-auto cursor-pointer hover:-translate-y-1 hover:shadow-[6px_6px_0px_var(--color-brand-dark)] rotate-15 transition-all {selectedCards.length > 0 ? 'ring-[6px] ring-accent-green ring-offset-2 ring-offset-transparent scale-105' : ''}" 
                 alt={topCard.type}
                 onclick={(e) => {
                   if (selectedCards.length > 0) {
@@ -308,6 +290,8 @@
             {/if}
           </div>
         </div>
+
+        <InterruptionWindow />
       </div>
     </div>
 
@@ -327,25 +311,19 @@
 
   <!-- Mobile Detail Modal -->
   {#if mobileDetailCard}
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div 
-      class="fixed inset-0 z-100 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onclick={() => mobileDetailCardId = null}
-      transition:fade={{duration: 200}}
+    <Modal
+      isOpen={true}
+      onclose={() => mobileDetailCardId = null}
+      backdropClass="bg-black/60 backdrop-blur-sm"
+      class="w-full max-w-sm rounded-3xl border-[6px] border-brand-dark p-6 flex flex-col items-center shadow-chunky-xl"
     >
-      <div 
-        class="bg-brand-offwhite w-full max-w-sm rounded-3xl border-[6px] border-brand-dark p-6 flex flex-col items-center shadow-chunky-xl"
-        onclick={(e) => e.stopPropagation()}
-        in:fly={{ y: 50, duration: 300 }}
-      >
         <button 
           class="absolute top-4 right-4 bg-accent-red text-white w-10 h-10 rounded-full border-4 border-brand-dark font-extrabold text-xl flex items-center justify-center shadow-[2px_2px_0px_rgba(0,0,0,0.5)] active:translate-y-0.5 active:shadow-none"
           onclick={() => mobileDetailCardId = null}
         >
           ✕
         </button>
-        <img src={getCardImage(mobileDetailCard.type)} class="w-56 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] mb-6 mt-4" alt={mobileDetailCard.type} />
+        <PlayingCard type={mobileDetailCard.type} class="w-56 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] mb-6 mt-4" alt={mobileDetailCard.type} />
         <h3 class="text-3xl font-extrabold text-brand-dark text-center uppercase leading-tight mb-3 wrap-break-word w-full px-2">{mobileDetailCard.name || mobileDetailCard.type}</h3>
         {#if mobileDetailCard.description}
           <div class="mt-4 w-full bg-white p-4 rounded-2xl border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] relative">
@@ -353,8 +331,7 @@
             <p class="text-center font-extrabold text-brand-gray text-lg wrap-break-word w-full mt-1 leading-snug">{mobileDetailCard.description}</p>
           </div>
         {/if}
-      </div>
-    </div>
+    </Modal>
   {/if}
 
 <style>
@@ -413,7 +390,7 @@
       
       <div class="flex flex-col items-center -translate-x-8 translate-y-8 md:-translate-x-16 md:translate-y-16 -rotate-3 relative z-10" in:fly={{ y: 50, duration: 300, delay: 100 }} out:fly={{ y: -50, duration: 200 }}>
         <h2 class="text-4xl md:text-5xl font-extrabold text-white text-shadow-chunky uppercase mb-4 tracking-wider rotate-2 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)]">{drawnCardTitle}</h2>
-        <img src={getCardImage(drawnCardPopup.type)} class="w-56 md:w-64 rounded-2xl border-[6px] border-white shadow-[0_0_30px_rgba(255,255,255,0.6)] drop-shadow-[0_10px_10px_rgba(0,0,0,0.6)]" alt={drawnCardPopup.type} />
+        <PlayingCard type={drawnCardPopup.type} class="w-56 md:w-64 rounded-2xl border-[6px] border-white shadow-[0_0_30px_rgba(255,255,255,0.6)] drop-shadow-[0_10px_10px_rgba(0,0,0,0.6)]" alt={drawnCardPopup.type} />
       </div>
     </div>
   {/if}
