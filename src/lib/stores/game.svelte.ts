@@ -1,6 +1,6 @@
 import PartySocket from "partysocket";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
-import type { Card, GameState, Player } from "../types/game";
+import type { Card, CardType, GameState, Player } from "../types/game";
 import { audio } from "../utils/audio";
 import { createCard, generateStandardDeck, shuffle } from "../utils/deck";
 
@@ -1267,8 +1267,49 @@ export class GameStore {
   }
 
   // ============================
+  // DEBUG / DEV MENU LOGIC
+  // ============================
+
+  debugSpawnCard(playerId: string, cardType: CardType) {
+    if (this.state.status !== "playing") return;
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (!player) return;
+    
+    const newCard: Card = {
+      id: crypto.randomUUID(),
+      type: cardType,
+      name: cardType,
+      description: "Spawned from Dev Menu",
+      isFaceUp: false,
+    };
+    
+    player.hand.push(newCard);
+    this.logAction(`[DEV] Memanggil kartu ${cardType} ke tangan ${player.name}.`);
+  }
+
+  debugForceTurn(playerId: string) {
+    if (this.state.status !== "playing") return;
+    const targetIdx = this.state.players.findIndex((p) => p.id === playerId);
+    if (targetIdx !== -1) {
+      this.state.currentPlayerIndex = targetIdx;
+      this.state.currentTurnRemaining = 1;
+      this.state.interruptionPending = null;
+      this.state.pendingAction = null;
+      
+      if (this.botTimeoutId) {
+        clearTimeout(this.botTimeoutId);
+        this.botTimeoutId = null;
+      }
+      
+      this.logAction(`[DEV] Memaksa giliran berpindah ke ${this.state.players[targetIdx].name}.`);
+    }
+  }
+
+  // ============================
   // BOT LOGIC (MVP)
   // ============================
+
+  private botTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   private triggerBotTurn() {
     console.log(
@@ -1276,7 +1317,7 @@ export class GameStore {
     );
 
     // Delay sedikit agar terasa natural
-    setTimeout(() => {
+    this.botTimeoutId = setTimeout(() => {
       console.log(
         `[triggerBotTurn:setTimeout] status=${this.state.status}, isAlive=${this.currentPlayer?.isAlive}, isBot=${this.currentPlayer?.isBot}`,
       );

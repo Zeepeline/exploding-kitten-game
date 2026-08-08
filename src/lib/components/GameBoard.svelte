@@ -13,6 +13,7 @@
   import PlayerHand from './game/PlayerHand.svelte';
   import YourTurnBanner from './game/YourTurnBanner.svelte';
   import InstructionsModal from './InstructionsModal.svelte';
+  import DevMenu from './game/DevMenu.svelte';
 
   // Turn Banner State
   let showYourTurnBanner = $state(false);
@@ -22,6 +23,7 @@
   let selectedCards = $state<string[]>([]);
   let selectedTargetId = $state<string>('');
   let isInstructionsOpen = $state(false);
+  let isDevMenuOpen = $state(false);
   
   // Ambil detail kartu dari kartu yang sedang dipilih (yang terakhir dipilih)
   let detailCard = $derived(
@@ -115,6 +117,28 @@
       alert((e as Error).message);
     }
   }
+
+  let isShuffling = $state(false);
+  let lastActionCount = 0;
+
+  $effect(() => {
+    if (gameStore.state.actionHistory.length > lastActionCount) {
+      const newActions = gameStore.state.actionHistory.slice(lastActionCount);
+      lastActionCount = gameStore.state.actionHistory.length;
+      
+      const hasShuffle = newActions.some(a => 
+        a.message.toLowerCase().includes('shuffle') || 
+        a.message.toLowerCase().includes('diacak')
+      );
+      
+      if (hasShuffle) {
+        isShuffling = true;
+        setTimeout(() => {
+          isShuffling = false;
+        }, 800);
+      }
+    }
+  });
 </script>
 
 <div class="h-screen w-screen bg-transparent flex flex-col md:flex-row overflow-hidden relative">
@@ -143,19 +167,31 @@
   <div class="flex flex-col h-full overflow-hidden pb-4 p-4 md:p-6 relative max-w-5xl mx-auto w-full">
   
     <PendingActionModal />
+    <DevMenu isOpen={isDevMenuOpen} onClose={() => isDevMenuOpen = false} />
 
-    <!-- Exit Button -->
-    <button 
-      class="absolute top-4 left-4 md:top-6 md:left-6 z-50 w-10 h-10 md:w-12 md:h-12 bg-white text-brand-dark font-black font-serif border-4 border-brand-dark rounded-full shadow-[4px_4px_0_var(--color-brand-dark)] text-xl md:text-2xl hover:scale-110 active:scale-95 active:shadow-none transition-all flex items-center justify-center cursor-pointer"
-      onclick={() => confirm('Yakin ingin mengakhiri permainan?') && (gameStore.state.status = 'menu')}
-      title="Akhiri Permainan"
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 md:w-6 md:h-6 text-accent-red">
-        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-        <polyline points="16 17 21 12 16 7"></polyline>
-        <line x1="21" y1="12" x2="9" y2="12"></line>
-      </svg>
-    </button>
+    <div class="absolute top-4 left-4 md:top-6 md:left-6 z-50 flex gap-3">
+      <!-- Exit Button -->
+      <button 
+        class="w-10 h-10 md:w-12 md:h-12 bg-white text-brand-dark font-black font-serif border-4 border-brand-dark rounded-full shadow-[4px_4px_0_var(--color-brand-dark)] text-xl md:text-2xl hover:scale-110 active:scale-95 active:shadow-none transition-all flex items-center justify-center cursor-pointer"
+        onclick={() => confirm('Yakin ingin mengakhiri permainan?') && (gameStore.state.status = 'menu')}
+        title="Akhiri Permainan"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 md:w-6 md:h-6 text-accent-red">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+      </button>
+
+      <!-- Dev Menu Button -->
+      <button 
+        class="w-10 h-10 md:w-12 md:h-12 bg-green-400 text-brand-dark font-black border-4 border-brand-dark rounded-full shadow-[4px_4px_0_var(--color-brand-dark)] text-xl md:text-2xl hover:scale-110 hover:bg-green-300 active:scale-95 active:shadow-none transition-all flex items-center justify-center cursor-pointer"
+        onclick={() => isDevMenuOpen = true}
+        title="Buka Dev Menu"
+      >
+        🐞
+      </button>
+    </div>
 
     <!-- Info Button -->
     <button 
@@ -205,13 +241,29 @@
         <div class="flex flex-row gap-12 md:gap-24 justify-center items-center">
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="w-28 h-40 md:w-36 md:h-52 rounded-2xl relative flex flex-col justify-center items-center shadow-chunky-lg transition-all duration-200 border-chunky rotate-[-15deg] {gameStore.currentPlayer.id === gameStore.localPlayer.id ? 'bg-brand-red cursor-pointer pointer-events-auto hover:-translate-y-1 hover:shadow-chunky-xl active:translate-y-0.5 active:shadow-[4px_4px_0px_rgba(0,0,0,0.4)]' : 'bg-[#a32222] opacity-80 cursor-not-allowed pointer-events-auto'}" 
+          <div class="w-28 h-40 md:w-36 md:h-52 rounded-2xl relative flex flex-col justify-center items-center shadow-chunky-lg transition-all duration-200 border-chunky rotate-[-15deg] {gameStore.currentPlayer.id === gameStore.localPlayer.id ? 'bg-brand-red cursor-pointer pointer-events-auto hover:-translate-y-1 hover:shadow-chunky-xl active:translate-y-0.5 active:shadow-[4px_4px_0px_rgba(0,0,0,0.4)]' : 'bg-[#a32222] opacity-80 cursor-not-allowed pointer-events-auto'} {isShuffling ? 'shuffling-deck' : ''}"
             onmouseenter={() => gameStore.currentPlayer.id === gameStore.localPlayer.id && audio.playHover()}
             onclick={() => { 
               if (gameStore.currentPlayer.id === gameStore.localPlayer.id) audio.playDraw(); 
               handleDraw(); 
             }} 
             title="Ambil Kartu (Akhiri Giliran)">
+            
+            {#if isShuffling}
+              <div class="absolute inset-[-80px] z-50 flex items-center justify-center pointer-events-none overflow-visible">
+                <!-- Smoke puff 1 -->
+                <div class="absolute w-40 h-40 bg-white/95 rounded-full blur-xl animate-ping" style="animation-duration: 0.4s;"></div>
+                <!-- Smoke puff 2 -->
+                <div class="absolute w-56 h-56 bg-gray-200/90 rounded-full blur-2xl animate-pulse"></div>
+                <!-- Action lines / Spin -->
+                <div class="absolute w-64 h-64 border-[16px] border-transparent border-t-white border-b-gray-300 rounded-full animate-spin" style="animation-duration: 0.15s;"></div>
+                <!-- Emojis -->
+                <div class="absolute text-5xl animate-bounce" style="transform: translate(-40px, -30px); animation-duration: 0.2s;">💨</div>
+                <div class="absolute text-6xl animate-bounce" style="animation-delay: 0.1s; transform: translate(40px, 20px); animation-duration: 0.2s;">💨</div>
+                <div class="absolute text-4xl animate-bounce" style="animation-delay: 0.05s; transform: translate(0px, -50px); animation-duration: 0.15s;">🌪️</div>
+              </div>
+            {/if}
+
             <div class="absolute inset-0 z-1 border-4 md:border-[6px] border-brand-dark rounded-2xl overflow-hidden bg-white">
               <img src="/cards/card_back.png" class="w-full h-full object-cover hover:scale-105 transition-transform" alt="Deck" />
             </div>
@@ -305,7 +357,53 @@
     </div>
   {/if}
 
+<style>
+  .shuffling-deck {
+    animation: shuffle-shake 0.4s ease-in-out 2;
+  }
+  .shuffling-deck::before {
+    content: "";
+    position: absolute;
+    inset: -6px; /* Match border size */
+    background: white;
+    background-image: url('/cards/card_back.png');
+    background-size: cover;
+    border-radius: inherit;
+    border: 4px solid var(--color-brand-dark);
+    z-index: -1;
+    animation: shuffle-split-left 0.4s ease-in-out 2;
+  }
+  .shuffling-deck::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    background: white;
+    background-image: url('/cards/card_back.png');
+    background-size: cover;
+    border-radius: inherit;
+    border: 4px solid var(--color-brand-dark);
+    z-index: -2;
+    animation: shuffle-split-right 0.4s ease-in-out 2;
+  }
+  @media (min-width: 768px) {
+    .shuffling-deck::before, .shuffling-deck::after {
+      border-width: 6px;
+    }
+  }
 
+  :global(@keyframes shuffle-shake) {
+    0%, 100% { transform: rotate(-15deg); }
+    50% { transform: rotate(-15deg) translateY(10px); }
+  }
+  :global(@keyframes shuffle-split-left) {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    50% { transform: translateX(-40px) rotate(-15deg) scale(0.9); }
+  }
+  :global(@keyframes shuffle-split-right) {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    50% { transform: translateX(40px) rotate(15deg) scale(0.9); }
+  }
+</style>
 
   <!-- Drawn Card Popup Animation -->
   {#if drawnCardPopup}
