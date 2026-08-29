@@ -37,8 +37,8 @@
   }
 
   body {
-    @apply text-brand-dark font-sans min-h-screen antialiased overscroll-none;
-    background-color: var(--color-brand-red); /* fallback */
+    @apply text-brand-dark font-sans min-h-dvh antialiased overscroll-none;
+    background-color: #F9F9F9; /* Neutral fallback to prevent red rubber-banding on iOS */
     touch-action: manipulation;
     -webkit-user-select: none; /* Cegah text selection di Safari */
     user-select: none; /* Cegah text selection global */

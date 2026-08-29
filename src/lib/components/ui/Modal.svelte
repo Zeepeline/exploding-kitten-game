@@ -34,7 +34,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div 
-      class="bg-brand-offwhite border-chunky-lg rounded-3xl md:rounded-4xl shadow-[16px_16px_0px_rgba(0,0,0,0.6)] relative overflow-hidden flex flex-col {customClass}"
+      class="bg-brand-offwhite border-chunky-lg rounded-3xl md:rounded-4xl shadow-[16px_16px_0px_rgba(0,0,0,0.6)] relative overflow-x-hidden overflow-y-auto max-h-full w-full flex flex-col {customClass}"
       onclick={(e) => e.stopPropagation()}
     >
       {@render children()}

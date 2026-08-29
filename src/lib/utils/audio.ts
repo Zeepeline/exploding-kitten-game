@@ -1,8 +1,10 @@
 import sneakySnitchUrl from '$lib/assets/music/Sneaky Snitch Kevin MacLeod - Background Music HD.mp3';
+import odeToJoyUrl from '$lib/assets/music/ode_to_joy.mp3';
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private bgm: HTMLAudioElement | null = null;
+  public odeToJoy: HTMLAudioElement | null = null;
   public isMuted = false;
   public bgmStarted = false;
 
@@ -51,6 +53,13 @@ export class AudioEngine {
         });
     } catch {
       console.warn("Failed to load BGM");
+    }
+  }
+
+  stopBGM() {
+    if (this.bgm) {
+      this.bgm.pause();
+      this.bgmStarted = false;
     }
   }
 
@@ -158,6 +167,26 @@ export class AudioEngine {
       noise.start();
     } catch {
       // ignore audio errors
+    }
+  }
+
+  playOdeToJoy() {
+    if (this.isMuted) return;
+    try {
+      if (!this.odeToJoy) {
+        this.odeToJoy = new Audio(odeToJoyUrl);
+        this.odeToJoy.volume = 0.4;
+      }
+      this.odeToJoy.currentTime = 0;
+      this.odeToJoy.play().catch((e) => console.warn("Audio autoplay blocked", e));
+    } catch {
+      console.warn("Failed to play ode to joy");
+    }
+  }
+
+  stopOdeToJoy() {
+    if (this.odeToJoy) {
+      this.odeToJoy.pause();
     }
   }
 }

@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
-import { Server, routePartykitRequest, type Connection } from "partyserver";
-import type { Card, GameState, Player } from "../lib/types/game";
-import { generateStandardDeck, shuffle } from "../lib/utils/deck";
+import { Server, routePartykitRequest, type Connection } from 'partyserver';
+import type { Card, GameState, Player } from '../lib/types/game';
+import { generateStandardDeck, shuffle } from '../lib/utils/deck';
 
 interface Env {
   GameServer: DurableObjectNamespace<GameServer>;
@@ -21,20 +21,20 @@ export class GameServer extends Server<Env> {
       players: [],
       currentPlayerIndex: 0,
       currentTurnRemaining: 1,
-      status: "lobby",
-      gameMode: "online",
+      status: 'lobby',
+      gameMode: 'online',
       winner: null,
       pendingAction: null,
       actionLog: null,
       actionHistory: [],
       playDirection: 1,
-      interruptionPending: null,
+      interruptionPending: null
     };
   }
 
   onConnect(conn: Connection) {
     // A player connected
-    conn.send(JSON.stringify({ type: "SYNC", state: this.state }));
+    conn.send(JSON.stringify({ type: 'SYNC', state: this.state }));
   }
 
   onMessage(conn: Connection, message: string) {
@@ -44,25 +44,37 @@ export class GameServer extends Server<Env> {
     this.state.lastDrawnCard = null;
 
     switch (data.type) {
-      case "ADD_PLAYER":
-        if (this.state.players.length < 5 && this.state.status === "lobby") {
+      case 'CHAT_MESSAGE':
+        this.broadcast(
+          JSON.stringify({
+            type: 'CHAT_MESSAGE',
+            senderId: data.senderId,
+            senderName: data.senderName,
+            text: data.text,
+            timestamp: Date.now()
+          })
+        );
+        return; // Don't trigger the state sync
+
+      case 'ADD_PLAYER':
+        if (this.state.players.length < 5 && this.state.status === 'lobby') {
           this.state.players.push({
             id: data.playerId,
             name: data.name,
             hand: [],
             isAlive: true,
-            isBot: data.isBot,
+            isBot: data.isBot
           });
         }
         break;
 
-      case "START_GAME":
+      case 'START_GAME':
         if (this.state.players.length >= 2) {
           this.startGame();
         }
         break;
 
-      case "DRAW_CARD":
+      case 'DRAW_CARD':
         if (
           this.state.players[this.state.currentPlayerIndex].id === data.playerId
         ) {
@@ -70,17 +82,17 @@ export class GameServer extends Server<Env> {
         }
         break;
 
-      case "PLAY_CARDS":
+      case 'PLAY_CARDS':
         // PLAY_CARDS is no longer restricted to currentPlayer because NOPE can be played by anyone
         this.playCards(data.playerId, data.cardIds, data.targetId);
         break;
 
-      case "RESOLVE_PENDING":
-        if (this.state.status === "playing" && this.state.pendingAction) {
+      case 'RESOLVE_PENDING':
+        if (this.state.status === 'playing' && this.state.pendingAction) {
           const action = this.state.pendingAction;
           const pid = data.playerId;
 
-          if (action.type === "GarbageCollection") {
+          if (action.type === 'GarbageCollection') {
             if (!data.actionData?.garbageCardId) break;
 
             const pIdx = this.state.players.findIndex((p) => p.id === pid);
@@ -88,7 +100,7 @@ export class GameServer extends Server<Env> {
             const player = this.state.players[pIdx];
 
             const cIdx = player.hand.findIndex(
-              (c) => c.id === data.actionData.garbageCardId,
+              (c) => c.id === data.actionData.garbageCardId
             );
             if (cIdx !== -1) {
               const [card] = player.hand.splice(cIdx, 1);
@@ -96,7 +108,7 @@ export class GameServer extends Server<Env> {
             }
 
             action.pendingPlayerIds = action.pendingPlayerIds.filter(
-              (id) => id !== pid,
+              (id: string) => id !== pid
             );
 
             if (action.pendingPlayerIds.length === 0) {
@@ -113,7 +125,7 @@ export class GameServer extends Server<Env> {
 
           this.state.pendingAction = null;
 
-          if (action.type === "AlterTheFuture") {
+          if (action.type === 'AlterTheFuture') {
             if (
               data.actionData &&
               Array.isArray(data.actionData.reorderedCards)
@@ -128,15 +140,15 @@ export class GameServer extends Server<Env> {
               }
             }
           } else if (
-            action.type === "Defuse" ||
-            action.type === "PlaceImplodingKitten"
+            action.type === 'Defuse' ||
+            action.type === 'PlaceImplodingKitten'
           ) {
             let insertIndex = data.actionData?.index;
-            if (typeof insertIndex !== "number")
+            if (typeof insertIndex !== 'number')
               insertIndex = this.state.deck.length; // Default to top
 
             let kittenToInsert = (action as { kitten: Card }).kitten;
-            if (action.type === "PlaceImplodingKitten") {
+            if (action.type === 'PlaceImplodingKitten') {
               kittenToInsert = { ...kittenToInsert, isFaceUp: true };
             }
             this.state.deck.splice(insertIndex, 0, kittenToInsert);
@@ -145,8 +157,8 @@ export class GameServer extends Server<Env> {
         }
         break;
 
-      case "FORCE_SKIP_TURN":
-        if (this.state.status === "playing") {
+      case 'FORCE_SKIP_TURN':
+        if (this.state.status === 'playing') {
           this.state.pendingAction = null;
           this.state.interruptionPending = null;
           if (this.interruptionTimer) clearTimeout(this.interruptionTimer);
@@ -156,7 +168,7 @@ export class GameServer extends Server<Env> {
         }
         break;
 
-      case "REORDER_HAND":
+      case 'REORDER_HAND':
         if (
           data.actionData?.newOrder &&
           Array.isArray(data.actionData.newOrder)
@@ -181,7 +193,7 @@ export class GameServer extends Server<Env> {
     }
 
     // Broadcast the new state to everyone
-    this.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
+    this.broadcast(JSON.stringify({ type: 'SYNC', state: this.state }));
   }
 
   // --- GAME LOGIC ---
@@ -191,11 +203,11 @@ export class GameServer extends Server<Env> {
     const defuses: Card[] = [];
 
     deck = deck.filter((c) => {
-      if (c.type === "Defuse") {
+      if (c.type === 'Defuse') {
         defuses.push(c);
         return false;
       }
-      return c.type !== "ExplodingKitten" && c.type !== "ImplodingKitten";
+      return c.type !== 'ExplodingKitten' && c.type !== 'ImplodingKitten';
     });
 
     deck = shuffle(deck);
@@ -212,15 +224,15 @@ export class GameServer extends Server<Env> {
     }
 
     const allKittens = generateStandardDeck().filter(
-      (c) => c.type === "ExplodingKitten" || c.type === "ImplodingKitten",
+      (c) => c.type === 'ExplodingKitten' || c.type === 'ImplodingKitten'
     );
     const kittensNeeded = this.state.players.length - 1;
     // Prioritize ImplodingKitten if it exists, then fill with ExplodingKittens
-    const imploding = allKittens.filter((c) => c.type === "ImplodingKitten");
-    const exploding = allKittens.filter((c) => c.type === "ExplodingKitten");
+    const imploding = allKittens.filter((c) => c.type === 'ImplodingKitten');
+    const exploding = allKittens.filter((c) => c.type === 'ExplodingKitten');
     const selectedKittens = [...imploding, ...exploding].slice(
       0,
-      kittensNeeded,
+      kittensNeeded
     );
 
     deck.push(...selectedKittens);
@@ -228,7 +240,7 @@ export class GameServer extends Server<Env> {
 
     this.state.deck = shuffle(deck);
     this.state.discardPile = [];
-    this.state.status = "playing";
+    this.state.status = 'playing';
     this.state.currentPlayerIndex = 0;
     this.state.currentTurnRemaining = 1;
     this.state.winner = null;
@@ -248,7 +260,7 @@ export class GameServer extends Server<Env> {
 
     this.state.lastDrawnCard = drawnCard;
 
-    if (drawnCard.type === "ImplodingKitten") {
+    if (drawnCard.type === 'ImplodingKitten') {
       if (drawnCard.isFaceUp) {
         player.isAlive = false;
         this.state.discardPile.push(drawnCard);
@@ -257,17 +269,17 @@ export class GameServer extends Server<Env> {
         this.endCurrentTurn();
       } else {
         this.state.pendingAction = {
-          type: "PlaceImplodingKitten",
+          type: 'PlaceImplodingKitten',
           playerId: player.id,
-          kitten: drawnCard,
+          kitten: drawnCard
         };
       }
       return;
     }
 
-    if (drawnCard.type === "ExplodingKitten") {
+    if (drawnCard.type === 'ExplodingKitten') {
       const hasStreakingKitten = player.hand.some(
-        (c) => c.type === "StreakingKitten",
+        (c) => c.type === 'StreakingKitten'
       );
       if (hasStreakingKitten) {
         player.hand.push(drawnCard);
@@ -275,22 +287,22 @@ export class GameServer extends Server<Env> {
         return;
       }
 
-      const defuseIdx = player.hand.findIndex((c) => c.type === "Defuse");
+      const defuseIdx = player.hand.findIndex((c) => c.type === 'Defuse');
       if (defuseIdx > -1) {
         const [defuseCard] = player.hand.splice(defuseIdx, 1);
         this.state.discardPile.push(defuseCard);
 
         if (player.isBot) {
           const randomPos = Math.floor(
-            Math.random() * (this.state.deck.length + 1),
+            Math.random() * (this.state.deck.length + 1)
           );
           this.state.deck.splice(randomPos, 0, drawnCard);
           this.endCurrentTurn();
         } else {
           this.state.pendingAction = {
-            type: "Defuse",
+            type: 'Defuse',
             playerId: player.id,
-            kitten: drawnCard,
+            kitten: drawnCard
           };
         }
       } else {
@@ -318,20 +330,20 @@ export class GameServer extends Server<Env> {
 
     const isCatCard = (type: string) =>
       [
-        "Tacocat",
-        "Cattermelon",
-        "HairyPotatoCat",
-        "BeardCat",
-        "RainbowRalphingCat",
-        "FeralCat",
+        'Tacocat',
+        'Cattermelon',
+        'HairyPotatoCat',
+        'BeardCat',
+        'RainbowRalphingCat',
+        'FeralCat'
       ].includes(type);
 
     const isPair =
       cardsToPlay.length === 2 &&
       (cardsToPlay[0].type === cardsToPlay[1].type ||
-        (cardsToPlay[0].type === "FeralCat" &&
+        (cardsToPlay[0].type === 'FeralCat' &&
           isCatCard(cardsToPlay[1].type)) ||
-        (cardsToPlay[1].type === "FeralCat" && isCatCard(cardsToPlay[0].type)));
+        (cardsToPlay[1].type === 'FeralCat' && isCatCard(cardsToPlay[0].type)));
 
     const isSingle = cardsToPlay.length === 1;
 
@@ -339,7 +351,7 @@ export class GameServer extends Server<Env> {
 
     const card = cardsToPlay[0];
 
-    if (card.type === "Nope") {
+    if (card.type === 'Nope') {
       // You can only play Nope if there is a pending interruption
       if (!this.state.interruptionPending) return;
 
@@ -354,7 +366,7 @@ export class GameServer extends Server<Env> {
       if (this.interruptionTimer) clearTimeout(this.interruptionTimer);
       this.interruptionTimer = setTimeout(
         () => this.resolveInterruption(),
-        5000,
+        5000
       );
       return;
     }
@@ -366,7 +378,7 @@ export class GameServer extends Server<Env> {
     if (this.state.pendingAction) return; // Cannot play normal cards if there's a pending action (like See The Future)
 
     // Defuse is not played via PLAY_CARDS usually, but just in case
-    if (card.type === "Defuse" || card.type === "ExplodingKitten") return;
+    if (card.type === 'Defuse' || card.type === 'ExplodingKitten') return;
 
     this.removeCardsFromHandAndDiscard(player, cardsToPlay);
 
@@ -376,7 +388,7 @@ export class GameServer extends Server<Env> {
       playerId,
       targetId,
       nopeCount: 0,
-      timeoutAt: Date.now() + 5000,
+      timeoutAt: Date.now() + 5000
     };
 
     if (this.interruptionTimer) clearTimeout(this.interruptionTimer);
@@ -392,7 +404,7 @@ export class GameServer extends Server<Env> {
 
     // If Nope count is odd (1, 3, 5), the action is noped and does nothing.
     if (nopeCount % 2 !== 0) {
-      this.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
+      this.broadcast(JSON.stringify({ type: 'SYNC', state: this.state }));
       return;
     }
 
@@ -413,43 +425,43 @@ export class GameServer extends Server<Env> {
       if (!card) return;
 
       switch (card.type) {
-        case "Attack":
+        case 'Attack':
           this.moveToNextPlayer(2);
           break;
-        case "Skip":
+        case 'Skip':
           this.endCurrentTurn();
           break;
-        case "Shuffle":
+        case 'Shuffle':
           this.state.deck = shuffle(this.state.deck);
           break;
-        case "SeeTheFuture": {
+        case 'SeeTheFuture': {
           const peek = this.state.deck.slice(-3).reverse();
           this.state.pendingAction = {
-            type: "SeeTheFuture",
+            type: 'SeeTheFuture',
             cards: peek,
-            playerId,
+            playerId
           };
           break;
         }
-        case "AlterTheFuture": {
+        case 'AlterTheFuture': {
           const peek = this.state.deck.slice(-3).reverse();
           this.state.pendingAction = {
-            type: "AlterTheFuture",
+            type: 'AlterTheFuture',
             cards: peek,
-            playerId,
+            playerId
           };
           break;
         }
-        case "Favor":
+        case 'Favor':
           if (targetId) this.stealRandomCard(playerId, targetId);
           break;
-        case "Reverse":
+        case 'Reverse':
           break;
-        case "TargetedAttack":
+        case 'TargetedAttack':
           if (targetId) {
             this.state.currentTurnRemaining = 0;
             const targetIdx = this.state.players.findIndex(
-              (p) => p.id === targetId,
+              (p) => p.id === targetId
             );
             if (targetIdx !== -1) {
               this.state.currentPlayerIndex = targetIdx;
@@ -458,17 +470,17 @@ export class GameServer extends Server<Env> {
             }
           }
           break;
-        case "PersonalAttack":
+        case 'PersonalAttack':
           this.state.currentTurnRemaining += 3;
           break;
-        case "SuperSkip":
+        case 'SuperSkip':
           this.state.currentTurnRemaining = 0;
           this.moveToNextPlayer(1);
           break;
-        case "DrawFromTheBottom": {
+        case 'DrawFromTheBottom': {
           const bottomCard = this.state.deck.shift();
           if (bottomCard) {
-            if (bottomCard.type === "ExplodingKitten") {
+            if (bottomCard.type === 'ExplodingKitten') {
               // To MVP: we just push it back and do drawCard so explosion happens
               this.state.deck.unshift(bottomCard);
               this.drawCard(playerId);
@@ -479,7 +491,7 @@ export class GameServer extends Server<Env> {
           }
           break;
         }
-        case "SwapTopAndBottom": {
+        case 'SwapTopAndBottom': {
           if (this.state.deck.length > 1) {
             const top = this.state.deck.pop()!;
             const bottom = this.state.deck.shift()!;
@@ -488,18 +500,18 @@ export class GameServer extends Server<Env> {
           }
           break;
         }
-        case "CatomicBomb": {
+        case 'CatomicBomb': {
           const kittens = this.state.deck.filter(
-            (c) => c.type === "ExplodingKitten",
+            (c) => c.type === 'ExplodingKitten'
           );
           const rest = shuffle(
-            this.state.deck.filter((c) => c.type !== "ExplodingKitten"),
+            this.state.deck.filter((c) => c.type !== 'ExplodingKitten')
           );
           this.state.deck = [...rest, ...kittens];
           this.endCurrentTurn();
           break;
         }
-        case "CurseOfTheCatButt": {
+        case 'CurseOfTheCatButt': {
           if (targetId) {
             const t = this.state.players.find((p) => p.id === targetId);
             if (t) {
@@ -509,7 +521,7 @@ export class GameServer extends Server<Env> {
           }
           break;
         }
-        case "Mark": {
+        case 'Mark': {
           if (targetId) {
             const t = this.state.players.find((p) => p.id === targetId);
             if (t && t.hand.length > 0) {
@@ -519,15 +531,15 @@ export class GameServer extends Server<Env> {
           }
           break;
         }
-        case "GarbageCollection": {
+        case 'GarbageCollection': {
           const playersWithCards = this.state.players
             .filter((p) => p.isAlive && p.hand.length > 0)
             .map((p) => p.id);
           if (playersWithCards.length > 0) {
             this.state.pendingAction = {
-              type: "GarbageCollection",
+              type: 'GarbageCollection',
               pendingPlayerIds: playersWithCards,
-              submittedCards: [],
+              submittedCards: []
             };
           }
           break;
@@ -535,7 +547,7 @@ export class GameServer extends Server<Env> {
       }
     }
 
-    this.broadcast(JSON.stringify({ type: "SYNC", state: this.state }));
+    this.broadcast(JSON.stringify({ type: 'SYNC', state: this.state }));
   }
 
   private removeCardsFromHandAndDiscard(player: Player, cardsToPlay: Card[]) {
@@ -567,8 +579,8 @@ export class GameServer extends Server<Env> {
   }
 
   private convertToStoryMessage(message: string): string {
-    if (message.endsWith("menarik kartu.")) {
-      const name = message.replace(" menarik kartu.", "");
+    if (message.endsWith('menarik kartu.')) {
+      const name = message.replace(' menarik kartu.', '');
       const stories = [
         `Dengan keringat dingin, ${name} memberanikan diri menarik selembar kartu... Dan ia selamat!`,
         `${name} memejamkan mata erat-erat dan mencabut satu kartu. Fiuh!`,
@@ -577,11 +589,11 @@ export class GameServer extends Server<Env> {
       ];
       return stories[Math.floor(Math.random() * stories.length)];
     }
-    if (message.endsWith("meledak (Imploding Kitten)!")) {
-      const name = message.replace(" meledak (Imploding Kitten)!", "");
+    if (message.endsWith('meledak (Imploding Kitten)!')) {
+      const name = message.replace(' meledak (Imploding Kitten)!', '');
       return `💥 DUARRR! ${name} tersedot lubang hitam dari Imploding Kitten dan hancur lebur!`;
     }
-    if (message === "Aksi DIBATALKAN (NOPED)!") {
+    if (message === 'Aksi DIBATALKAN (NOPED)!') {
       const stories = [
         `TIDAK BISA! Seekor Jackanope melompat dan membatalkan aksi tersebut! NOPED!`,
         `GAK BOLEH! Aksi barusan digagalkan secara kejam oleh kartu NOPE!`,
@@ -589,12 +601,12 @@ export class GameServer extends Server<Env> {
       ];
       return stories[Math.floor(Math.random() * stories.length)];
     }
-    if (message.endsWith("memainkan Pair!")) {
-      const name = message.replace(" memainkan Pair!", "");
+    if (message.endsWith('memainkan Pair!')) {
+      const name = message.replace(' memainkan Pair!', '');
       return `👥 ${name} mengeluarkan sepasang kucing kembar untuk melancarkan rencana jahatnya!`;
     }
-    if (message.includes("mengeksekusi Skip")) {
-      const name = message.split(" mengeksekusi ")[0];
+    if (message.includes('mengeksekusi Skip')) {
+      const name = message.split(' mengeksekusi ')[0];
       const stories = [
         `💨 ${name} melompati gilirannya secepat kilat!`,
         `Jurus seribu bayang! ${name} kabur dan melempar gilirannya ke pemain berikutnya!`,
@@ -602,8 +614,8 @@ export class GameServer extends Server<Env> {
       ];
       return stories[Math.floor(Math.random() * stories.length)];
     }
-    if (message.includes("mengeksekusi Shuffle")) {
-      const name = message.split(" mengeksekusi ")[0];
+    if (message.includes('mengeksekusi Shuffle')) {
+      const name = message.split(' mengeksekusi ')[0];
       const stories = [
         `🔄 ${name} mengocok dek dengan liar sampai semua kartu pusing!`,
         `Takdir diacak kembali! ${name} mengocok tumpukan kartu.`,
@@ -611,24 +623,24 @@ export class GameServer extends Server<Env> {
       ];
       return stories[Math.floor(Math.random() * stories.length)];
     }
-    if (message.includes("mengeksekusi Attack")) {
-      const name = message.split(" mengeksekusi ")[0];
+    if (message.includes('mengeksekusi Attack')) {
+      const name = message.split(' mengeksekusi ')[0];
       return `⚔️ SERANGAN! ${name} menyerang! Pemain berikutnya harus mengambil 2 giliran sekaligus!`;
     }
-    if (message.includes("mengeksekusi TargetedAttack")) {
-      const name = message.split(" mengeksekusi ")[0];
+    if (message.includes('mengeksekusi TargetedAttack')) {
+      const name = message.split(' mengeksekusi ')[0];
       return `🎯 SERANGAN BERPRESEISI! ${name} mengirimkan panda penendang selangkangan ke targetnya!`;
     }
-    if (message.includes("mengeksekusi SeeTheFuture")) {
-      const name = message.split(" mengeksekusi ")[0];
+    if (message.includes('mengeksekusi SeeTheFuture')) {
+      const name = message.split(' mengeksekusi ')[0];
       return `🔮 ${name} menggunakan bola kristal untuk mengintip 3 kartu teratas dek...`;
     }
-    if (message.includes("mengeksekusi AlterTheFuture")) {
-      const name = message.split(" mengeksekusi ")[0];
+    if (message.includes('mengeksekusi AlterTheFuture')) {
+      const name = message.split(' mengeksekusi ')[0];
       return `🧙‍♂️ ${name} merapal mantra Alter The Future untuk mengubah takdir dek!`;
     }
-    if (message.endsWith("menjinakkan bom!")) {
-      const name = message.replace(" menjinakkan bom!", "");
+    if (message.endsWith('menjinakkan bom!')) {
+      const name = message.replace(' menjinakkan bom!', '');
       const stories = [
         `🛠️ KABEL DIKAPOK! ${name} berhasil menjinakkan Exploding Kitten dengan Defuse!`,
         `Fiuh! ${name} selamat dari maut setelah menjinakkan bom tepat waktu!`,
@@ -636,8 +648,8 @@ export class GameServer extends Server<Env> {
       ];
       return stories[Math.floor(Math.random() * stories.length)];
     }
-    if (message.endsWith("meledak!")) {
-      const name = message.replace(" meledak!", "");
+    if (message.endsWith('meledak!')) {
+      const name = message.replace(' meledak!', '');
       const stories = [
         `💥 KABOOM! ${name} meledak menjadi serpihan debu kosmik! Dadah...`,
         `💥 DUARRR! ${name} hangus terbakar ledakan Exploding Kitten!`,
@@ -645,7 +657,7 @@ export class GameServer extends Server<Env> {
       ];
       return stories[Math.floor(Math.random() * stories.length)];
     }
-    if (message.includes("mencuri kartu")) {
+    if (message.includes('mencuri kartu')) {
       const match = message.match(/(.+) mencuri kartu (.+) dari (.+)!/);
       if (match) {
         const stealer = match[1];
@@ -659,20 +671,20 @@ export class GameServer extends Server<Env> {
         return stories[Math.floor(Math.random() * stories.length)];
       }
     }
-    if (message.includes("menarik kartu dari bawah")) {
-      const name = message.split(" menarik kartu dari bawah")[0];
+    if (message.includes('menarik kartu dari bawah')) {
+      const name = message.split(' menarik kartu dari bawah')[0];
       return `🥪 ${name} memakan roti penakutnya dan menarik kartu paling bawah dek!`;
     }
-    if (message.includes("menukar kartu atas dan bawah")) {
-      const name = message.split(" menukar kartu atas dan bawah")[0];
+    if (message.includes('menukar kartu atas dan bawah')) {
+      const name = message.split(' menukar kartu atas dan bawah')[0];
       return `🔄 ${name} membalikkan takdir dek dengan menukar kartu paling atas dan paling bawah!`;
     }
-    if (message.includes("mengeksekusi Favor")) {
-      const name = message.split(" mengeksekusi ")[0];
+    if (message.includes('mengeksekusi Favor')) {
+      const name = message.split(' mengeksekusi ')[0];
       return `🥺 ${name} meminta belas kasihan (Favor) untuk mendapatkan kartu gratis!`;
     }
-    if (message.includes("mengeksekusi Nope")) {
-      const name = message.split(" mengeksekusi ")[0];
+    if (message.includes('mengeksekusi Nope')) {
+      const name = message.split(' mengeksekusi ')[0];
       return `🙅‍♂️ ${name} berteriak "NOPE!" untuk membatalkan aksi!`;
     }
     return message;
@@ -695,7 +707,7 @@ export class GameServer extends Server<Env> {
       const stolen = target.hand.splice(randIdx, 1)[0];
       stealer.hand.push(stolen);
       this.logAction(
-        `${stealer.name} mencuri kartu ${stolen.name} dari ${target.name}!`,
+        `${stealer.name} mencuri kartu ${stolen.name} dari ${target.name}!`
       );
 
       this.checkExplodingKittens(target);
@@ -705,10 +717,10 @@ export class GameServer extends Server<Env> {
 
   private checkExplodingKittens(player: Player) {
     const hasStreakingKitten = player.hand.some(
-      (c) => c.type === "StreakingKitten",
+      (c) => c.type === 'StreakingKitten'
     );
     const explodingKittens = player.hand.filter(
-      (c) => c.type === "ExplodingKitten",
+      (c) => c.type === 'ExplodingKitten'
     );
 
     if (explodingKittens.length > 0 && !hasStreakingKitten) {
@@ -717,21 +729,21 @@ export class GameServer extends Server<Env> {
         const kIdx = player.hand.findIndex((c) => c.id === kitten.id);
         player.hand.splice(kIdx, 1);
 
-        const defuseIdx = player.hand.findIndex((c) => c.type === "Defuse");
+        const defuseIdx = player.hand.findIndex((c) => c.type === 'Defuse');
         if (defuseIdx > -1) {
           const [defuseCard] = player.hand.splice(defuseIdx, 1);
           this.state.discardPile.push(defuseCard);
 
           if (player.isBot) {
             const randomPos = Math.floor(
-              Math.random() * (this.state.deck.length + 1),
+              Math.random() * (this.state.deck.length + 1)
             );
             this.state.deck.splice(randomPos, 0, kitten);
           } else {
             this.state.pendingAction = {
-              type: "Defuse",
+              type: 'Defuse',
               playerId: player.id,
-              kitten: kitten,
+              kitten: kitten
             };
             return; // Only process one at a time via pending action
           }
@@ -750,7 +762,7 @@ export class GameServer extends Server<Env> {
   private checkWinCondition() {
     const alivePlayers = this.state.players.filter((p) => p.isAlive);
     if (alivePlayers.length === 1) {
-      this.state.status = "finished";
+      this.state.status = 'finished';
       this.state.winner = alivePlayers[0];
     }
   }
@@ -760,18 +772,18 @@ export default {
   async fetch(request: Request, env: Env) {
     const isGameServerPresent = !!env.GameServer;
     const isIdFromNamePresent =
-      env.GameServer && typeof env.GameServer.idFromName === "function";
-    const envKeys = Object.keys(env).join(", ");
+      env.GameServer && typeof env.GameServer.idFromName === 'function';
+    const envKeys = Object.keys(env).join(', ');
 
-    if (request.url.includes("/debug")) {
+    if (request.url.includes('/debug')) {
       return new Response(
-        `Env Keys: ${envKeys} | GameServer present: ${isGameServerPresent} | has idFromName: ${isIdFromNamePresent}`,
+        `Env Keys: ${envKeys} | GameServer present: ${isGameServerPresent} | has idFromName: ${isIdFromNamePresent}`
       );
     }
 
     return (
       (await routePartykitRequest(request, env)) ||
-      new Response("Not found. Debug info: " + envKeys, { status: 404 })
+      new Response('Not found. Debug info: ' + envKeys, { status: 404 })
     );
-  },
+  }
 };

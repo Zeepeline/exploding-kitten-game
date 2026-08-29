@@ -2,7 +2,7 @@
   import { gameStore } from '$lib/stores/game.svelte';
 </script>
 
-<div class="hidden lg:flex w-80 bg-brand-offwhite border-l-[6px] border-brand-dark flex-col h-screen shadow-[-6px_0px_15px_rgba(0,0,0,0.1)] z-20 shrink-0">
+<div class="hidden lg:flex w-80 bg-brand-offwhite border-l-[6px] border-brand-dark flex-col h-dvh shadow-[-6px_0px_15px_rgba(0,0,0,0.1)] z-20 shrink-0">
   <div class="p-4 bg-accent-blue border-b-4 border-brand-dark">
     <h2 class="text-white font-extrabold text-2xl m-0 uppercase tracking-wide text-shadow-chunky text-center">Riwayat Aksi</h2>
   </div>

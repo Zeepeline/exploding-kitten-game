@@ -2,7 +2,7 @@
   import GameBoard from '$lib/components/GameBoard.svelte';
   import Lobby from '$lib/components/Lobby.svelte';
   import MainMenu from '$lib/components/MainMenu.svelte';
-  import GameOverScreen from '$lib/components/game/GameOverScreen.svelte';
+  import GameOverScreen from '$lib/components/GameOverScreen.svelte';
   import { gameStore } from '$lib/stores/game.svelte';
   import { onMount } from 'svelte';
   

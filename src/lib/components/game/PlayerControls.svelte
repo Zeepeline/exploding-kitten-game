@@ -1,41 +1,35 @@
 <script lang="ts">
   import { gameStore } from '$lib/stores/game.svelte';
-  import type { Card } from '$lib/types/game';
 
-  let { 
-    selectedCards = $bindable([]),
-    selectedTargetId = $bindable('')
-  } = $props<{
+  let { selectedCards = $bindable([]) } = $props<{
     selectedCards: string[];
-    selectedTargetId: string;
   }>();
-
-  let needsTarget = $derived(
-    selectedCards.length > 0 && 
-    (['Favor', 'TargetedAttack', 'Mark', 'CurseOfTheCatButt'].includes(gameStore.localPlayer.hand.find((c: Card) => c.id === selectedCards[0])?.type || '') || selectedCards.length === 2)
-  );
 </script>
 
-<div class="flex flex-col items-center gap-4 mt-auto p-2 md:p-6 bg-transparent rounded-[20px] relative pointer-events-none">
-  <div class="flex flex-col md:flex-row items-center justify-between w-full gap-3 pointer-events-auto px-4 md:px-6">
-  
-
-
-    <div class="flex flex-col sm:flex-row gap-3 items-center w-full md:w-auto justify-center">
+<div
+  class="pointer-events-none relative mt-auto flex flex-col items-center gap-4 rounded-[20px] bg-transparent p-2 md:p-6"
+>
+  <div
+    class="pointer-events-auto flex w-full flex-col items-center justify-between gap-3 px-4 md:flex-row md:px-6"
+  >
+    <div
+      class="flex w-full flex-col items-center justify-center gap-3 sm:flex-row md:w-auto"
+    >
       {#if selectedCards.length > 0 && !gameStore.localPlayer.isBot}
-        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-100 flex items-center gap-4 bg-brand-light/95 p-3 px-6 rounded-full border-4 border-brand-dark shadow-[4px_4px_0px_var(--color-brand-dark)] backdrop-blur-sm pointer-events-auto sm:w-max max-w-[95vw] animate-in slide-in-from-bottom-10 fade-in duration-200">
-          
-          <span class="font-extrabold text-brand-dark text-sm uppercase tracking-wide">
-            {#if needsTarget && !selectedTargetId}
-              🎯 Pilih target dengan mengetuk avatar musuh di atas!
-            {:else}
-              👉 Ketuk Tumpukan Buang untuk memainkan!
-            {/if}
+        <div
+          class="bg-brand-light/95 border-brand-dark animate-in slide-in-from-bottom-10 fade-in pointer-events-auto absolute bottom-4 left-1/2 z-100 flex max-w-[95vw] -translate-x-1/2 items-center gap-4 rounded-full border-4 p-3 px-6 shadow-[4px_4px_0px_var(--color-brand-dark)] backdrop-blur-sm duration-200 sm:w-max"
+        >
+          <span
+            class="text-brand-dark text-sm font-extrabold tracking-wide uppercase"
+          >
+            👉 Ketuk Tumpukan Buang di tengah meja untuk memainkan!
           </span>
-          
-          <button 
-            class="w-8 h-8 bg-gray-200 text-brand-dark font-black text-sm border-2 border-brand-dark rounded-full cursor-pointer shadow-[2px_2px_0px_rgba(0,0,0,0.4)] hover:-translate-y-0.5 hover:shadow-[3px_3px_0px_rgba(0,0,0,0.5)] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center"
-            onclick={() => { selectedCards = []; selectedTargetId = ''; }}
+
+          <button
+            class="text-brand-dark border-brand-dark flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 bg-gray-200 text-sm font-black shadow-[2px_2px_0px_rgba(0,0,0,0.4)] transition-all hover:-translate-y-0.5 hover:shadow-[3px_3px_0px_rgba(0,0,0,0.5)] active:translate-y-0.5 active:shadow-none"
+            onclick={() => {
+              selectedCards = [];
+            }}
             title="Batal"
           >
             ✕
@@ -44,5 +38,4 @@
       {/if}
     </div>
   </div>
-  
 </div>
